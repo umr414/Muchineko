@@ -12,10 +12,17 @@
     });
     textures[name]=img;
   }
-  async function load() {
-    const files=['neko-round','neko-light','neko-heavy','neko-rest','skyline','apartments','shops','clouds'];
+  async function load(onProgress) {
+    const files=[...Object.keys(M.frames).map(form=>'neko-'+form),'skyline','apartments','shops','clouds'];
     // Two decoders at a time keeps peak memory down on lower-end devices.
-    async function next() {while(files.length) await loadOne(files.shift());}
+    const count=files.length;
+    let complete=0;
+    async function next() {
+      while(files.length){
+        await loadOne(files.shift());
+        onProgress?.(++complete,count);
+      }
+    }
     await Promise.all([next(),next()]);
   }
   const widths=[.272,.291,.293];
@@ -39,16 +46,41 @@
       return Math.floor(g.stride*8)%8;
     }
     if (!g.lastRoof&&!g.runway) return g.time<.19?9:g.time<.43?0:10;
-    if (!g.launched) return g.vy>420?3:10;
-    if(g.flight<.075) return 6;
-    if(g.vy<-80) return 9;
-    if(g.vy<60) return 7;
-    if(g.vy<170) return 0;
-    return g.vy>477?3:10;
+    return M.clamp(Math.floor(g.airPose),0,11);
+  }
+  function jump(c,g,x,y){
+    const sheet='jump-'+sheets[g.form],i=frameFor(g);
+    const [sx,sy,w,h,ox,oy,areaScale]=M.frames[sheet][i];
+    const k=areaScale*widths[g.form]*(g.form===2?1.043:1);
+    const pitch=M.clamp(g.vy/570,-1,1);
+    const thrust=reduced.matches?0:Math.sin(Math.min(1,g.flight/.203)*Math.PI)*.08;
+    const bite=reduced.matches?0:Math.sin(g.chew*Math.PI/.16)*.045;
+    const centre=[25.5,28.3,37.4][g.form];
+    const contact=M.smooth((g.airPose-10)/1.8);
+    c.save();
+    c.translate(x+g.slideBlend*1.8,y-centre+(centre-(h-oy-3)*k)*contact);
+    c.rotate((g.diving?.285:pitch*.089)*(1-contact));
+    c.scale(1-thrust*.51+bite,1+thrust+bite);
+    c.drawImage(textures['neko-'+sheet],sx,sy,w,h,-ox*k,-oy*k,w*k,h*k);
+    c.restore();
+  }
+  function glide(c,g,t,x,y){
+    const f=g.form,k=g.slideBlend;
+    const settle=reduced.matches?0:Math.sin(t*12.6)*.009;
+    const spring=reduced.matches?0:Math.sin(Math.PI*M.clamp(g.landing/.258,0,1))*.09;
+    // The artwork has its own contact plane, head and extended paws.
+    const w=[86,94,104][f],scale=w/M.frames.slide[f][2];
+    c.save();
+    c.translate(x+2.7*k,y);
+    c.scale(1-.13*(1-k)+spring*.45,1+.246*(1-k)+settle-spring);
+    cel(c,'slide',f,0,0,scale);
+    c.restore();
   }
   function cat(c,g,t,x,y) {
     const ready=g.state==='ready';
     const form=ready?1:g.form;
+    if(!g.roof&&!ready&&(g.lastRoof||g.runway)){jump(c,g,x,y);return;}
+    if(g.roof&&g.slideBlend>.47){glide(c,g,t,x,y);return;}
     const i=frameFor(g);
     const liftY=g.roof?lift[i]*(1-form*.13):0;
     // Keep the paws on the contact plane. The illustrations carry the run
@@ -56,11 +88,11 @@
     const lively=!ready&&!reduced.matches;
     const land=1-g.landing/.258;
     const rebound=lively&&g.landing>0?Math.sin(land*6.58)*Math.pow(1-land,1.42)*(.15+.16*g.impact):0;
-    const extend=lively&&g.launched?Math.sin(Math.min(1,g.flight/.225)*Math.PI):0;
     const bite=lively&&g.chew?Math.sin(g.chew*Math.PI/.16):0;
     const stride=lively&&g.roof?Math.sin(g.stride*12.566)*.021:0;
-    const skid=g.slideBlend*(g.diving?.08:1);
-    const squash=rebound+stride-.16*extend;
+    const skid=g.diving?g.slideBlend*.08:g.roof?Math.min(1,g.slideBlend*1.82):0;
+    const readying=lively&&g.preparing?M.smooth((g.time-g.pressAt)/.052):0;
+    const squash=rebound+stride+.123*readying;
     const tip=lively?(g.diving?.28:g.stumble>0?-.173*Math.sin(g.stumble*10):0):0;
     const wide=1+.73*squash+.048*bite+.2*skid;
     const tall=(1-squash+.071*bite)*(1-skid*.435);

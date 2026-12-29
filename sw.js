@@ -1,14 +1,18 @@
 // The packaging script refreshes this revision whenever a game file changes.
-const REVISION = 'cb1386ae2a610e7c';
+const REVISION = '9063cd343f0d918d';
 const PREFIX = 'muchineko-' + self.registration.scope + '-';
 const CACHE = PREFIX + REVISION;
 const FILES = [
   "art/apartments.webp",
   "art/clouds.webp",
   "art/neko-heavy.webp",
+  "art/neko-jump-heavy.webp",
+  "art/neko-jump-light.webp",
+  "art/neko-jump-round.webp",
   "art/neko-light.webp",
   "art/neko-rest.webp",
   "art/neko-round.webp",
+  "art/neko-slide.webp",
   "art/shops.webp",
   "art/skyline.webp",
   "atmosphere.js",
@@ -37,8 +41,10 @@ const FILES = [
   "mix.js",
   "palette.js",
   "passage.js",
+  "play.html",
   "poles.js",
   "scene.js",
+  "settings.js",
   "sky.js",
   "sound.js",
   "sprites.js",
@@ -50,9 +56,16 @@ const FILES = [
 ];
 
 self.addEventListener('install', event => {
+  // A first install may reuse the files the open tab just downloaded.
+  // For updates, revalidate against the server before switching revisions.
+  const policy=self.registration.active?'no-cache':'default';
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(path =>
-    new Request(new URL(path,self.registration.scope), {cache: 'reload'})
+    new Request(new URL(path,self.registration.scope), {cache: policy})
   ))));
+});
+
+self.addEventListener('message', event => {
+  if (event.data === 'muchineko:activate') event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', event => {

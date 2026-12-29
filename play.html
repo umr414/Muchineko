@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#e6e1d7">
+  <title>Muchineko　むちねこ</title>
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;background:#f6f4ee;color:#171717;font:15px system-ui,sans-serif}
+    main:before{content:"";display:block;width:54px;height:54px;margin:auto;border-radius:50%;background:linear-gradient(#df2c20,#df2c2033)}
+    a{display:inline-block;min-height:38px;padding:10px;color:inherit;font-size:13px}
+  </style>
+</head>
+<body>
+  <main><p>Checking for updates</p><a href="./">Play the installed version</a></main>
+  <script>
+    // This entry also works with older caches that ignore URL parameters.
+    // Activate a complete new copy only when the player opens this link.
+    (async()=>{
+      const target=new URL('./',location.href);
+      const link=document.querySelector('a');
+      target.search=location.search;
+      link.href=target.href;
+      const play=()=>location.replace(target);
+      const sw=navigator.serviceWorker;
+      if(!sw?.controller)return play();
+      const timeout=setTimeout(play,30000);
+      try{
+        const reg=await sw.getRegistration(target);
+        if(!reg||reg.scope!==new URL('./',location.href).href)return;
+        await reg.update();
+        const next=reg.waiting||reg.installing;
+        if(!next)return;
+        await new Promise(resolve=>{
+          const check=()=>{
+            if(next.state==='installed')next.postMessage('muchineko:activate');
+            if(next.state==='activated'||next.state==='redundant')resolve();
+          };
+          next.addEventListener('statechange',check);
+          check();
+        });
+      }catch(_){/* Offline play uses the last fully installed version. */}
+      finally{clearTimeout(timeout);play();}
+    })();
+  </script>
+</body>
+</html>

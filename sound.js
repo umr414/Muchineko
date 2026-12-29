@@ -8,16 +8,44 @@
   const trim={button:2.2,flip:1,back:1.62,select:1.75,pause:2.05,takeoff:.78,
     wind:1,start:1.86,touchdown:1.05,paw:3.88,jump:.88,fall:2.04,dive:1.21,
     slide:.66,eat:1.91,can:.51,change:1,smash:.55,clear:1.8,bump:.53,won:.42,lost:.56};
+  const defaults=Object.freeze({music:85,effects:60});
+  const setting=(value,key)=>Number.isFinite(value)?clamp(Math.round(value),0,100):defaults[key];
+  // A squared taper gives finer control near silence. The music has 6 dB of
+  // headroom above the old mix. 100% effects restores the original gain.
+  const amplitude=(key,value)=>(value/100)**2*(key==='music'?2:1);
   class Effects{
-    constructor(enabled){this.enabled=enabled;this.active=new Set();this.last={};this.serial=0;this.fade=0;this.mix=M.Soundscape?new M.Soundscape():null;}
+    constructor(enabled,levels={}){
+      this.enabled=enabled;this.active=new Set();this.last={};this.serial=0;this.fade=0;
+      this.mix=M.Soundscape?new M.Soundscape():null;
+      this.levels={music:setting(levels?.music,'music'),effects:setting(levels?.effects,'effects')};
+    }
+    volume(key,value){
+      if(key!=='music'&&key!=='effects')return;
+      const amount=this.levels[key]=setting(value,key);
+      const a=this.ctx;
+      if(!a||a.state==='closed')return;
+      const p=this.channels[key].gain,now=a.currentTime;
+      const target=amplitude(key,amount);
+      if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(now);
+      else {const last=p.value;p.cancelScheduledValues(now);p.setValueAtTime(last,now);}
+      // A short ramp reaches actual zero and follows quick drags without clicks.
+      p.linearRampToValueAtTime(target,now+.025);
+    }
     connect(a){
       this.ctx=a;
       this.master=a.createGain();
       this.master.gain.value=.68;
-      const bus=this.out=a.createDynamicsCompressor();
-      bus.threshold.value=-11;bus.knee.value=10;bus.ratio.value=4.6;
-      bus.attack.value=.002;bus.release.value=.107;
-      bus.connect(this.master);this.master.connect(a.destination);
+      const limiter=a.createDynamicsCompressor();
+      limiter.threshold.value=-11;limiter.knee.value=10;limiter.ratio.value=4.6;
+      limiter.attack.value=.002;limiter.release.value=.107;
+      limiter.connect(this.master);this.master.connect(a.destination);
+      this.channels={music:a.createGain(),effects:a.createGain()};
+      for(const [key,node] of Object.entries(this.channels)){
+        node.gain.value=amplitude(key,this.levels[key]);
+        node.connect(limiter);
+      }
+      // Both dry effects and their delayed tails follow the same fader.
+      const bus=this.out=this.channels.effects;
       // A quiet, very short stereo room for metallic and wooden transients.
       // Keep all low impacts dry so they don't smear the next landing.
       this.room=a.createGain();this.room.gain.value=.17;
@@ -42,7 +70,7 @@
         if(!Context)return;
         if(!this.ctx||this.ctx.state==='closed'){
           this.connect(new Context({latencyHint:'interactive'}));
-          this.mix?.connect(this.ctx,this.out);
+          this.mix?.connect(this.ctx,this.channels.music,this.channels.effects);
         }
         if(this.fading){
           clearTimeout(this.fade);this.fading=false;

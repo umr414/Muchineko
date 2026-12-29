@@ -13,7 +13,7 @@
   const names=['朝の散歩','電線の上','夕暮れの帰り道','無限'];
   const tips=[
     ['Hold to jump higher.','Try a quick tap on the sky, then a longer one. You can also use the space bar.'],
-    ['Each bite adds weight.','Fish score 1, rice balls 2, milk 3 and tins 5. Run to get lighter. In Endless, new snacks stop at 90% weight.'],
+    ['Each bite adds weight.','Follow the snack trail for the best score. Run to get lighter. In Endless, new snacks stop at 90% weight.'],
     ['Pick a path.','Jump at red flags to climb. Lower roofs can catch you. Swipe down or press S to slide under signs. Jump over barriers.']
   ];
   class Blend {
@@ -101,9 +101,10 @@
   function wordmark(c,p) {
     const {x,w,h,port,enter,menu,guide,route,exit,backY,barH,panelWidth}=p;
     const life=1-phase(exit,0,.55);
-    if(life<=.001)return;
+    if(life<=.001||p.audio===1)return;
     c.save();c.globalAlpha=life;
-    c.translate(0,exit*h*1.72);
+    c.translate(-p.audio*32,exit*h*1.72);
+    c.globalAlpha*=1-p.audio;
     // On tablets lift the whole mark into the clear air above the
     // solar limb. Measure the chord at the actual tagline baseline.
     const tall=1-phase(w/h,1.18,2.15),compact=port?phase(w/h,.73,1):0;
@@ -155,7 +156,7 @@
     const turn=sin(PI*p.switching);
     const bounce=sin(PI*phase(enter,.784,.93));
     const walk=sin(t*1.72);
-    const x=w*(port?.565:.758)+parX*8+route*(-w*.053+chosen*18)+guide*w*(port?.024:.012)+
+    const x=w*(port?.565:.758)+p.audio*w*(port?.048:.017)+parX*8+route*(-w*.053+chosen*18)+guide*w*(port?.024:.012)+
       (1-arrives)*w*.327+step*w*.052;
     const size=(port?min(w*.482,h*.274):min(w*.255,h*.524))*(1-(port?.237:.088)*route-.186*guide+.107*step+.056*turn);
     const floor=roofY-1;
@@ -173,6 +174,7 @@
       reach:clamp(.93*p.hop+.73*step+.75*tint*max(0,cos(t*3.3)),0,1),lift:practice*.01,
       tail:.142*sin(t*.84)+.19*step,weight:.29+tint*(.39+.30*sin(t*2.4))};
     c.save();
+    M.groom(pose,arrives*(1-phase(guide+step+turn,0,.8))*(1-phase(exit,0,.22))*(1-p.hop));
     model.draw(c,x,y,size,pose);
     if(tint>.01){
       c.save();c.globalAlpha*=tint;
@@ -344,10 +346,10 @@
       this.chosenIndex=index;this.travel=0;this.actions.effect('takeoff');
       this.sync();
       // No action waits on a CSS transition callback. Input remains reversible.
-      if(reduced.matches)this.actions.play(index);
+      if(reduced.matches&&this.actions.ready)this.actions.play(index);
     }
     back(){
-      if(this.travel!==null){this.returning=true;return true;}
+      if(this.travel!==null){this.actions.waiting(false);this.returning=true;return true;}
       if(this.page===0)return false;
       this.navigate(0);return true;
     }
@@ -386,9 +388,27 @@
         this.travel+=(this.returning?-dt:dt)/1.26;
         if(this.returning){
           if(this.travel<=0||still){this.returning=false;this.travel=null;this.sync();}
-        }else if(this.travel>=1||still){this.actions.play(this.chosenIndex);return;}
+        }else if(this.travel>=1||still){
+          if(this.actions.ready){this.actions.play(this.chosenIndex);return;}
+          // A very early Play tap rides the same camera to the sun, with
+          // a reversible pause at the apex. No game time elapses here.
+          this.actions.waiting(true);
+          this.travel=1;
+        }
       }
       const enter=this.intro,exit=this.travel==null?0:ease(this.travel);
+      // At the apex the opaque sky covers the entire waterfront.
+      // Draw the live clouds alone until the last image is in memory.
+      if(exit===1&&!this.returning&&!this.dirty&&this.atApex){
+        if(!still){
+          const c=this.scene.c;
+          c.save();c.setTransform(this.scene.sx,0,0,this.scene.sy,0,0);
+          M.zenith(c,this.w,this.h,t,1);
+          c.restore();
+        }
+        return;
+      }
+      this.atApex=exit===1;
       const [home,route,guide]=this.sections.tick(dt),menu=route+guide;
       const stages=this.stages.tick(dt),chosen=stages[1]+2*stages[2]+3*stages[3];
       const topic=this.topics.tick(dt);
@@ -422,11 +442,12 @@
       const backY=port?max(top+11,24):max(top+9,(h-441)*.26+19);
       const contentY=port?max(backY+117,h*.197):max(backY+barH+66,h*.303);
       const shelf=port?h*.715:h*.811;
-      const roofY=shelf+(1-phase(enter,.247,.753))*h*.55+exit*h*1.47+this.parY*8+
+      const audio=this.audio||0;
+      const roofY=shelf+audio*(port?h*.108:0)+(1-phase(enter,.247,.753))*h*.55+exit*h*1.47+this.parY*8+
         route*(port?-4:12)+guide*(port?7:-9)+stages[2]*-19+stages[1]*5;
       const roofX=w*(port?.261:.565)+this.parX*14+route*(-31+14*chosen)+guide*29+(1-phase(enter,.132,.772))*w*.32;
-      const pan=(1-phase(enter,.28,.956))*242+route*(251+chosen*246)+guide*(-379+topic[1]*44+topic[2]*177);
-      const p={d,w,h,t,port,x,enter,exit,menu,home,route,guide,topic,stages,chosen,switching,hop,index:this.index,panelWidth,
+      const pan=audio*61+(1-phase(enter,.28,.956))*242+route*(251+chosen*246)+guide*(-379+topic[1]*44+topic[2]*177);
+      const p={d,w,h,t,port,x,enter,exit,menu,home,route,guide,audio,topic,stages,chosen,switching,hop,index:this.index,panelWidth,
         roofX,roofY,pan,depth:(1-enter)*215,parX:this.parX,parY:this.parY,practice:this.practice,backY,barH,contentY,
         grain:this.scene.paper,cache:this.cache,bottom};
       const c=this.scene.c;

@@ -1,28 +1,31 @@
 (async function (M) {
   'use strict';
-  try { await M.art.load(); }
-  catch (e) {
-    console.error(e);
-    const loading=document.getElementById('loading');
-    loading.classList.add('failed');
-    document.getElementById('loadingText').textContent='Tap to reload';
-    loading.onclick=()=>location.reload();
-    return;
-  }
   const $ = id => document.getElementById(id);
+  // The title, guide and route picker use the live 3D scene. Only the
+  // descent into the running game needs the painted textures.
+  const loading=$('loading');
+  let loadError=false;
+  const textures=M.art.load((finished,total)=>{
+    if(loadError)return;
+    $('loadingArc').style.strokeDashoffset=String(1-finished/total);
+    $('loadingText').textContent='Loading city  ·  '+finished+' / '+total;
+  });
   const store = 'muchineko.save.v2';
   const read = () => {
     try { return JSON.parse(localStorage.getItem(store)) || {}; }
     catch (_) { return {}; }
   };
   const previous=read();
-  const scores=values=>M.courses.map((_,i)=>Number.isSafeInteger(values?.[i])?Math.max(0,values[i]):0);
+  const savedScore=n=>Number.isSafeInteger(n)?Math.max(0,n):0;
+  const scores=values=>M.courses.map((_,i)=>savedScore(values?.[i]));
   const params=new URLSearchParams(location.search);
   // Pre-layout saves were made on the original rolling routes.
   const prefs={
     sound:previous.sound!==false,
     layout:(params.get('layout')||previous.layout)==='linear'?'linear':'layered',
-    linear:scores(previous.linear||previous.best),layered:scores(previous.layered)
+    linear:scores(previous.linear||previous.best),layered:scores(previous.layered),
+    endlessSnacks:{linear:savedScore(previous.endlessSnacks?.linear),
+      layered:savedScore(previous.endlessSnacks?.layered)}
   };
   function save() {
     try { localStorage.setItem(store,JSON.stringify(prefs)); } catch (_) {}
@@ -47,7 +50,8 @@
   }
   syncLayout(prefs.layout);
   const scene=new M.Scene();
-  const sfx=new M.Effects(prefs.sound);
+  const sfx=new M.Effects(prefs.sound,previous.volume);
+  prefs.volume=sfx.levels;
   // Browser autoplay is unlocked by a deliberate activation, even when the
   // first gesture is a tap on the cat or a keyboard shortcut.
   for(const input of ['keydown','pointerdown','touchstart'])document.addEventListener(input,()=>{
@@ -67,6 +71,8 @@
   const effect=name=>{sfx.unlock();sfx.play(name);};
   const foyer=new M.Foyer(scene,{
     get best(){return prefs[prefs.layout];},effect,
+    get ready(){return loading.hidden;},
+    waiting(on){if(!loadError)loading.classList.toggle('waiting',on);},
     toggleLayout(){chooseLayout(prefs.layout==='linear'?'layered':'linear');},
     play(index){
       scene.t=foyer.t;
@@ -74,6 +80,8 @@
       arrive({index,seed:fixed});
     }
   });
+  const mixer=new M.AudioSettings(scene,foyer,sfx,prefs,save);
+  $('loadingBack').onclick=()=>{effect('back');foyer.back();};
   function chooseLayout(mode){
     if(foyer.visible&&foyer.travel!==null||prefs.layout===mode)return;
     prefs.layout=mode;save();syncLayout(mode);
@@ -87,7 +95,7 @@
   }
   function clearInput(){
     keyHeld=false;pointer=null;gesture=null;
-    if(run)run.release();
+    run?.cancelInput();
     foyer.up();
   }
   function hideMenu(){
@@ -137,14 +145,14 @@
       pause.hidden=true;
       scene.glass.invalidate();
       const value=run.stage.roofs ? (type==='won'?run.snacks:0) : run.distance;
-      record=value>prefs[run.layout][run.index] && prefs[run.layout][run.index]>0;
-      if (value>prefs[run.layout][run.index]) { prefs[run.layout][run.index]=value; save(); }
+      const best=prefs[run.layout][run.index];
+      record=value>best&&best>0;
+      const snackRecord=!run.stage.roofs&&run.snacks>prefs.endlessSnacks[run.layout];
+      if(snackRecord)prefs.endlessSnacks[run.layout]=run.snacks;
+      if(value>best)prefs[run.layout][run.index]=value;
+      if(snackRecord||value>best)save();
       $('status').textContent=(type==='won'?'Home.':'You fell.')+' '+run.snacks+' snacks, '+run.distance+' metres.';
     }
-  }
-  function soundLabel() {
-    $('sound').setAttribute('aria-pressed',String(!prefs.sound));
-    $('sound').setAttribute('aria-label',prefs.sound?'Mute sound':'Enable sound');
   }
   function fillStats(entries) {
     const parent=$('stats'); parent.textContent='';
@@ -152,6 +160,26 @@
       const box=document.createElement('span'), small=document.createElement('small');
       small.textContent=label; box.append(small,document.createTextNode(value)); parent.appendChild(box);
     }
+  }
+  // The portrait shares the title rig, while its clock is independent of
+  // the runner, camera and ambient scene. Reuse the same WebGL context.
+  const portrait=$('sitting').getContext('2d');
+  const still=matchMedia('(prefers-reduced-motion: reduce)');
+  let poseTime=0,portraitAt=-1;
+  function paintPortrait(dt=0){
+    if(leaves.page||mixer.active||$('summary').hidden)return;
+    if(!still.matches)poseTime+=dt;
+    const t=poseTime+2.28;
+    if(portraitAt>=0&&(still.matches||poseTime-portraitAt<1/30-1e-5))return;
+    portraitAt=poseTime;
+    const win=run.state==='won';
+    const pose={time:t,small:true,force:still.matches,yaw:-.36,look:-.07,tilt:.052+.068*Math.sin(t),
+      nod:-.061-.038*Math.cos(t*1.4),blink:win?1:Math.max(0,1-Math.abs(t%4.2-1.8)/.12),
+      lean:.02*Math.sin(t*2.05),squat:0,reach:0,lift:0,
+      weight:run.weight/100,tail:.087*Math.sin(.94*t)};
+    M.groom(pose);
+    portrait.clearRect(0,0,204,204);
+    foyer.model.draw(portrait,88,192,177,pose);
   }
   function showSummary(immediate=false){
     overlay.setAttribute('aria-labelledby','title');
@@ -172,11 +200,15 @@
     else if(lost)hint=record?'A new distance record.':run.weight>60?'A full belly makes jumps shorter. Hold until you clear the gap.':'Jump near the edge and hold to jump higher.';
     else hint=endless?'Food gets rarer as you gain weight. At 90%, new treats stop appearing.':
       (coarse?'Swipe down':'Press ↓ or S')+' to slide or dive. Hold a jump at a red flag to climb higher.';
+    const most=prefs.endlessSnacks[run.layout];
+    if(endless&&most){
+      const note=lost?(record?'New distance record.':'Follow the trail to score more.'):'New treats stop at 90% weight.';
+      hint='Best snack score · '+most+'　'+note;
+    }
     $('message').textContent=hint;
-    const c=$('sitting').getContext('2d');
-    c.setTransform(3.08,0,0,3.08,0,0); c.clearRect(0,0,67,67);
-    M.ink.sit(c,36,61,run.weight,1,won);
     leaves.choose(0,immediate);
+    if(immediate)poseTime=0;
+    portraitAt=-1;paintPortrait();
     if(!coarse)$(immediate?'go':'routes').focus({preventScroll:true});
   }
   function showMenu(){
@@ -224,6 +256,7 @@
     else ascend({home:true});
   }
   window.muchinekoBack=()=>{
+    if(mixer.active){mixer.show(false);return true;}
     if(foyer.visible)return foyer.back();
     togglePause();
     return true;
@@ -242,7 +275,10 @@
   function move(id,x,y){
     if(!gesture||pointer!==id||foyer.visible||menu)return;
     const dy=y-gesture.y;
-    if(dy>Math.max(21,Math.min(34,innerHeight*.052))&&dy>Math.abs(x-gesture.x)*.78){
+    if(dy>2&&dy>Math.abs(x-gesture.x))run.aimSlide();
+    const threshold=run.preparing?Math.max(10,Math.min(18,innerHeight*.028)):
+      Math.max(21,Math.min(34,innerHeight*.052));
+    if(dy>threshold&&dy>Math.abs(x-gesture.x)*.78){
       gesture=null;slide();
     }
   }
@@ -250,12 +286,14 @@
     if(pointer!==null||menu||endTimer>0)return;
     if(foyer.visible){pointer=id;foyer.down();return;}
     if(!run||!camera.arriving||run.state!=='running')return;
-    pointer=id;gesture=x===undefined?null:{x,y};sfx.unlock();run.press();
+    pointer=id;gesture=x===undefined?null:{x,y};sfx.unlock();
+    if(gesture)run.touch();else run.press();
   }
-  function up(id){
+  function up(id,cancelled=false){
     if(pointer!==id)return;
     pointer=null;gesture=null;
-    if(foyer.visible)foyer.up();else if(run)run.release();
+    if(foyer.visible)foyer.up();
+    else if(run){if(cancelled)run.cancelInput();else run.release();}
   }
   if ('PointerEvent' in window) {
     tap.addEventListener('pointerdown',e=>{
@@ -266,12 +304,12 @@
     });
     tap.addEventListener('pointermove',e=>move(e.pointerId,e.clientX,e.clientY));
     for (const event of ['pointerup','pointercancel','lostpointercapture'])
-      tap.addEventListener(event,e=>up(e.pointerId));
+      tap.addEventListener(event,e=>up(e.pointerId,event!=='pointerup'));
     tap.addEventListener('click',e=>{ if (e.detail===0) { down(-2); up(-2); } });
   } else {
     tap.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];down(t.identifier,t.clientX,t.clientY);},{passive:false});
     tap.addEventListener('touchmove',e=>{const t=e.changedTouches[0];move(t.identifier,t.clientX,t.clientY);},{passive:true});
-    for (const k of ['touchend','touchcancel']) tap.addEventListener(k,e=>up(e.changedTouches[0].identifier));
+    for (const k of ['touchend','touchcancel']) tap.addEventListener(k,e=>up(e.changedTouches[0].identifier,k==='touchcancel'));
     tap.addEventListener('mousemove',e=>move(-1,e.clientX,e.clientY));
     tap.addEventListener('mousedown',e=>down(-1,e.clientX,e.clientY)); window.addEventListener('mouseup',()=>up(-1));
   }
@@ -282,11 +320,6 @@
   $('back').onclick=()=>{effect('back');showSummary();};
   $('retry').onclick=()=>{effect('button');retry();};
   $('home').onclick=()=>{effect('button');ascend({home:true});};
-  $('sound').onclick=()=>{
-    prefs.sound=!prefs.sound; save(); sfx.enabled=prefs.sound;
-    if(prefs.sound){sfx.unlock();sfx.play('button');}else sfx.suspend();
-    soundLabel();
-  };
   $('full').hidden=!canFullscreen;
   $('full').onclick=async ()=>{
     effect('select');
@@ -305,7 +338,7 @@
   });
   const jumpKeys=['Space','ArrowUp','KeyW','Enter'];
   document.addEventListener('keydown',e=>{
-    if(e.altKey||e.metaKey||e.ctrlKey)return;
+    if(e.altKey||e.metaKey||e.ctrlKey||mixer.key(e))return;
     if(foyer.visible){
       if(!e.repeat&&foyer.key(e))e.preventDefault();
       return;
@@ -346,15 +379,17 @@
   window.addEventListener('resize',rescale);
   if(window.visualViewport)window.visualViewport.addEventListener('resize',rescale);
   function tick(now){
+    if(loadError)return;
     requestAnimationFrame(tick);
     if(document.hidden)return;
     const frame=last===null?0:M.clamp((now-last)/1000,0,.075);
     last=now;
+    mixer.tick(frame);
     if(foyer.visible){
-      if(foyer.returning||foyer.travel===null)sfx.mix.set('title');
+      if(!mixer.open&&(foyer.returning||foyer.travel===null))sfx.mix.set('title');
       foyer.frame(frame);return;
     }
-    if(menu){leaves.tick(frame);scene.glass.refresh();return;}
+    if(menu){leaves.tick(frame);paintPortrait(frame);scene.glass.refresh();return;}
     if(endTimer>0){
       endTimer=Math.max(0,endTimer-frame);
       if(endTimer<=0){
@@ -377,14 +412,31 @@
     }
     redraw(frame);
   }
-  soundLabel();
   foyer.open(Number.isInteger(course)&&M.courses[course]?course:0);
-  $('loading').hidden=true;
+  loading.classList.add('preparing');
   if(document.fonts){
     Promise.all([document.fonts.load('500 14px Zen','むちねこ'),document.fonts.load('500 14px Space'),document.fonts.load('400 16px Space')])
       .then(()=>{scene.glass.invalidate();if(menu)leaves.layout();redraw();}).catch(()=>{});
   }
   requestAnimationFrame(tick);
+  try {
+    await textures;
+    loading.hidden=true;
+  } catch(error) {
+    loadError=true;
+    console.error(error);
+    loading.className='failed';
+    $('loadingText').textContent='Tap to reload';
+    loading.onclick=()=>location.reload();
+    loading.setAttribute('role','button');
+    loading.tabIndex=0;
+    loading.focus({preventScroll:true});
+    loading.onkeydown=event=>{
+      event.stopPropagation();
+      if(['Space','Enter'].includes(event.code))location.reload();
+    };
+    return;
+  }
   if (!native && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
   }
