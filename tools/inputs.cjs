@@ -23,6 +23,30 @@ function plan({fps=60,seed=2026,course=0,mode='cross',duration=130,approach=fals
   };
   function walk(r){
     const g=route;
+    if(mode==='trail'){
+      if(!r.i){
+        if(g.runway){
+          const t=(g.x-g.origin)/g.stage.speed;
+          if(t>=2&&t<2.12){press(.11);return;}
+          if(t>=4.05&&t<4.17){press(.24);return;}
+        }
+        if(g.x>=210)press(.53);
+        return;
+      }
+      const leg=g.map.paths.find(p=>p.from===r.i);
+      if(leg){
+        const h=g.map.hazards.find(o=>o.roof===r.i&&o.x>g.x&&o.x<leg.x&&o.x-g.x<=g.speed*.27&&!o.hit&&o!==avoided);
+        if(h){
+          avoided=h;
+          if(['sign','cone','drum','crate'].includes(h.kind)){
+            g.slide();events.push([frame,'slide']);
+          }else press(.105);
+        }else if(g.x>=leg.x&&leg.kind!=='drop'&&previous!==r.i){
+          previous=r.i;press(leg.hold);
+        }
+        return;
+      }
+    }
     // A tour of the vertical routes, with a long fall after the
     // first cloud crossing. A regular run can stay in either district.
     const goal=mode==='high'?0:mode==='low'?4:mode==='mid'?2:g.time<12.4?0:g.time<21?3:g.time<36?0:g.time<42?2:0;

@@ -14,6 +14,11 @@
     {name:'Home by dusk',speed:238,palette:2,depth:2,roofs:true},
     {name:'Endless',speed:218,palette:0,depth:1,roofs:false}
   ];
+  // Hold the opening roof at a predictable pace. One velocity drives both
+  // world displacement and parallax. Geometry reserves room for the cap.
+  const speedLimit=stage=>stage.speed+(stage.roofs?28:46);
+  const paceAt=(stage,time)=>stage.speed+(speedLimit(stage)-stage.speed)*
+    -Math.expm1(-Math.max(0,time-6)/(stage.roofs?49:91));
   function random(seed){
     return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   }
@@ -36,9 +41,9 @@
     const pick=items=>items[Math.floor(randomFood()*items.length)];
     const bites=['kibble','fish','paw','kibble','onigiri','fish','nigiri','dango'];
     const specials=['tin','milk','bento','tin','milk','bento','onigiri'];
-    const snack=(x,y,choice)=>{
+    const snack=(x,y,choice,segment=0)=>{
       const kind=choice===true?pick(specials):choice||pick(bites);
-      pending.push({x,y,kind,...treats[kind],can:kind==='tin'||kind==='bento',eaten:false});
+      pending.push({x,y,kind,segment,...treats[kind],can:kind==='tin'||kind==='bento',eaten:false});
     };
     function reveal(right,weight){
       if(stage.roofs)return;
@@ -50,6 +55,12 @@
     }
     function opening(x,y){
       const speed=stage.speed;
+      // The cover has a fixed pose. In an interactive run draw its first
+      // four bites along the actual long jump into the plaza.
+      for(const f of pending)if(f.x>235&&f.x<=340){
+        const t=(f.x-210)/speed;
+        f.y=y-23-406*t+.5*GRAVITY*t*t;
+      }
       const first=['kibble','fish','kibble'];
       const second=pick([['paw','onigiri','dango','paw'],['fish','nigiri','paw','fish'],['kibble','paw','onigiri','fish']]);
       first.forEach((kind,i)=>snack(x+(1.24+.15*i)*speed,y-17-(i===1?8:0),kind));
@@ -93,6 +104,171 @@
     }
     return {snack,reveal,opening,pending,food,arrange};
   }
+  // One physical itinerary, independent of the player's route and the
+  // visibility rolls in Endless. Each edge starts at the last landing.
+  // Only its departures, turns and landings receive food.
+  function snackTrail(stage,seed,linear,get,roofs,hazards,snack){
+    const choices=random(Math.imul(seed^0x8c7d3297,0x45d9f3b)),menu=random(seed^0x3b171d64);
+    const paths=[];
+    const pick=list=>list[Math.floor(menu()*list.length)];
+    const pairs=[['kibble','fish'],['fish','kibble'],['paw','kibble'],['nigiri','fish'],['onigiri','kibble'],['dango','paw']];
+    let current=1,entered=539,last=535,legNo=0,done=false;
+    let target=choices()<.67?0:2,turnAt=target===0?2070:1540;
+    let lastLane='',straight=0;
+    function place(segment,x,y,kind){
+      if(x-last<(kind==='tin'||kind==='bento'?38:31))return;
+      last=x;
+      snack(x,y,kind,segment);
+    }
+    // The release first changes the upward acceleration. The fall always
+    // uses its own gravity, exactly as it does in Run.air.
+    function flight(y,speed,weight,hold){
+      const v=hold<0?0:jumpSpeed(weight),t0=Math.min(v/GRAVITY,Math.max(0,hold));
+      const cut=GRAVITY*2.32,v1=v-GRAVITY*t0,h0=v*t0-GRAVITY*t0*t0*.5;
+      const top=t0+v1/cut,height=h0+v1*v1/(2*cut),gravity=fallGravity(weight);
+      return {
+        at(dx){
+          const t=dx/speed,d=t-t0;
+          if(t<t0)return y-v*t+.5*GRAVITY*t*t;
+          if(t<top)return y-h0-v1*d+.5*cut*d*d;
+          return y-height+.5*gravity*(t-top)**2;
+        },
+        reach(endY){
+          const down=height+endY-y;
+          return down<0?-1:speed*(top+Math.sqrt(2*down/gravity));
+        }
+      };
+    }
+    // Sweep the whole landing interval. A middle-weight cat can clip a
+    // balcony that both the light and heavy trajectories would miss.
+    function walkOff(a,speed){
+      const launch=a.right+4;
+      let first=null;
+      for(const r of roofs){
+        if(r.x>launch+470)break;
+        if(r.y<=a.y||r.right<launch||first&&r.y>=first.roof.y)continue;
+        const near=launch+speed*Math.sqrt(2*(r.y-a.y)/fallGravity(100))-8;
+        const far=launch+speed*Math.sqrt(2*(r.y-a.y)/fallGravity(0))+10;
+        if(near<=r.right+4&&far>=r.x-LIP)first={roof:r,near,far};
+      }
+      if(!first||first.roof.step||first.near<first.roof.x-LIP||first.far+62>first.roof.right)return;
+      return first.roof;
+    }
+    function edge(a,speed){
+      const next=get(a.next),link=get(a.link);
+      if(linear){
+        if(a.lane==='both'){
+          // Give a fork a clear choice, with occasional returns via a marked
+          // crossover. Do not sprinkle objects on the rejected branch.
+          const lower=lastLane==='low'?choices()<.28:choices()<.49;
+          lastLane=lower?'low':'high';straight=0;
+          if(lower&&link)return [link,'drop'];
+        }else{
+          straight++;
+          if(link&&straight>=2&&choices()<.27){
+            straight=0;
+            return [link,a.lane==='low'?'climb':'drop'];
+          }
+        }
+        return [next,'jump'];
+      }
+      if(a.step)return [next,'climb'];
+      if(a.i===1&&target===2)return [next,'jump'];
+      if(a.right>=turnAt){
+        // Commit to a direction for several landings, rather than alternating
+        // at every intersection. A wide safe fall may skip a whole level.
+        target=a.tier<=1?2+Math.floor(choices()*3):a.tier>=3?Math.floor(choices()*2):choices()<.55?0:4;
+        turnAt=a.right+1240+choices()*1420;
+      }
+      if(a.tier<target&&a.right>795){
+        const low=walkOff(a,speed);
+        if(low&&low.tier>a.tier&&low.tier<=target+1)return [low,'drop'];
+      }
+      if(link&&(a.tier>target||link.right>a.right+49)){
+        // If two ladders meet, give the cat a beat on the middle roof.
+        const takeoff=Math.max(a.takeoff,Math.min(entered+19,a.right-11));
+        const landing=takeoff+range(speed,link.y-a.y,stage.roofs?78:39);
+        if(landing<link.right-13)return [link,'climb',takeoff];
+      }
+      return [next,'jump'];
+    }
+    function ground(a,start,end,speed,weight){
+      let cursor=start;
+      function level(stop){
+        const room=stop-cursor;
+        if(room<58)return;
+        const n=room>210?3:room>128?2:1;
+        const centre=(cursor+stop)*.5;
+        const pair=pick(pairs);
+        if(n===1&&menu()<.27)place(a.i,centre,a.y-21,true);
+        else for(let j=0;j<n;j++){
+          const x=centre+37*(j-(n-1)/2);
+          place(a.i,x,a.y-(n===3&&j===1?27:18),pair[j%2]);
+        }
+      }
+      for(const h of hazards){
+        if(h.roof!==a.i||h.x<start-12||h.x>end)continue;
+        level(h.x-65);
+        if(['sign','cone','crate','drum'].includes(h.kind)){
+          place(a.i,h.x-43,a.y-16,'kibble');
+          if(h.kind==='sign')place(a.i,h.x,a.y-14,'fish');
+          place(a.i,h.x+43,a.y-17,'paw');
+        }else{
+          const arc=flight(a.y,speed,weight,.105);
+          for(const dx of [-37,0,37])place(a.i,h.x+dx,arc.at(.26*speed+dx)-21,dx?'kibble':pick(['onigiri','dango','nigiri']));
+        }
+        cursor=h.x+73;
+      }
+      level(end);
+    }
+    function extend(bound,finish){
+      while(!done){
+        const a=get(current);
+        if(!a||(!a.finish&&(a.right>bound||a.next<0)))break;
+        if(a.finish){
+          ground(a,entered+12,finish-149,stage.speed,78);
+          for(let j=0;j<4;j++)place(a.i,finish-134+j*36,a.y-21,['fish','paw','kibble','tin'][j]);
+          done=true;break;
+        }
+        const speed=paceAt(stage,5.75+Math.max(0,a.right-START)/(stage.speed+10));
+        const weight=stage.roofs?Math.min(82,35+a.right/66):Math.min(48,23+a.right/119);
+        const [b,kind,takeoff]=edge(a,speed);
+        if(!b)break;
+        const drop=kind==='drop';
+        const x=drop?a.right+4:takeoff??a.right-12;
+        let hold=drop?-1:.55;
+        // On lower paths choose a short hop. If a stair still hangs over
+        // the takeoff, a longer jump carries the cat beyond its edge.
+        const overhang=!linear&&a.i!==1&&a.link>=0&&get(a.link).right>x;
+        if(!drop&&!overhang&&kind!=='climb'&&(a.tier>=3||b.x-a.right<102||!linear&&a.tier>0)){
+          for(const h of [0,.085,.16,.21,.25,.29,.34,.55]){
+            if(x+flight(a.y,speed,100,h).reach(b.y)>=b.x+1){hold=h;break;}
+          }
+        }
+        const curve=flight(a.y,speed,weight,hold);
+        const span=curve.reach(b.y);
+        const end=x+span;
+        const leg={from:a.i,to:b.i,x,land:end,kind,hold};
+        paths.push(leg);
+        if(legNo)ground(a,entered+7,x-14,speed,weight);
+        const count=drop?Math.max(2,Math.min(5,Math.round(span/35))):
+          Math.max(2,Math.min(5,Math.round(span/43)));
+        const pair=pick(pairs);
+        const prize=(++legNo%5===0||b.step||b.ramp&&kind==='climb')&&span>114;
+        for(let j=0;j<count;j++){
+          const dx=span*(j+.52)/count;
+          const bite=prize&&j===Math.floor(count/2)?pick(['tin','milk','bento']):j%3===1?pair[0]:pair[1];
+          place(a.i,x+dx,curve.at(dx)-23,bite);
+        }
+        entered=Math.max(b.x,end);
+        current=b.i;
+      }
+    }
+    function retire(left){while(paths.length&&paths[0].land<left)paths.shift();}
+    return {paths,extend,retire};
+  }
+
+
   const HEIGHTS=[-52,70,192,314,436];
   const DEATH=HEIGHTS[4]+135;
   const kinds=[
@@ -103,7 +279,7 @@
   // own horizontal cadence, gaps and random stream. Missing a landing is
   // resolved against actual lower surfaces, never against a selected path.
   function route(index,seed){
-    const stage=courses[index],speed=stage.speed,fast=stage.roofs?speed:254;
+    const stage=courses[index],speed=stage.speed,fast=speedLimit(stage);
     const goal=stage.roofs?Math.round(START+speed*(75+stage.depth*1.4)):Infinity;
     const rng=random(seed^1595);
     const lanes=HEIGHTS.map((y,i)=>({y,items:[],random:random(seed^Math.imul(i+6,0x836719)),lastRamp:-2000,n:0}));
@@ -132,7 +308,7 @@
     const market=roof(3,178,334,494,3);
     const street=roof(4,89,453,849,5);
     const rail=roof(1,982,102,265,2);
-    const cloud=roof(0,1495,-17,200,1);
+    const cloud=roof(0,1495,-17,218,1);
     const mid=roof(2,787,219,381,4);
     const arcade=roof(3,750,332,606,4);
     for(const r of [first,plaza,market,street,rail,cloud,mid,arcade])r.intro=true;
@@ -161,6 +337,7 @@
         let width=[draw(111,170),draw(144,224),draw(190,325),draw(346,530),draw(434,694)][tier];
         if(tier===2&&rnd()<.23)width+=draw(38,106);
         if(tier===0&&rnd()<.16)width+=draw(52,95);
+        if(tier===0&&n%3===0)width=Math.max(width,207);
         width=Math.max(Math.ceil(reach-gap)+34,width);
         const x=a.right+gap;
         if(x+width>goal-167){
@@ -186,9 +363,11 @@
       a.link=step.i;a.takeoff=takeoff;
       step.next=b.i;step.source=a.i;
       b.arrival=true;
+      // A runner can clear the stair completely with a long jump. Keep a
+      // reaction window on the landing beneath it even at top speed.
+      const below=get(a.next);
+      if(below&&right>a.right)below.clearance=a.right+Math.ceil(range(fast,below.y-a.y,0))+66;
       lanes[a.tier].lastRamp=takeoff;
-      if(step.detail%3===0)snack((step.x+step.right)/2,step.y-18,'onigiri');
-      else{snack(step.x+23,step.y-21,'fish');snack(step.right-24,step.y-18,'paw');}
       return step;
     }
     connect(plaza,rail,706,938);
@@ -201,19 +380,22 @@
         a.planned=true;
         if(a.finish||a.link>=0||a.right<1060||a.right-row.lastRamp<990)continue;
         let chosen=null;
-        for(let d=22;d<Math.min(a.right-a.x-47,367);d+=21){
+        for(let d=22;d<Math.min(a.right-a.x-47,367);d+=10){
           const jump=a.right-d;
           if(jump-row.lastRamp<905)continue;
           for(const b of upper){
             if(b.right<jump+303||b.x>jump+412||b.finish)continue;
             const dy=a.y-b.y;
-            if(dy<102||dy>125)continue;
+            if(dy<98||dy>128)continue;
             const half=Math.round(dy*.495),up=half-dy;
-            const minEdge=Math.max(jump+Math.ceil(range(fast,-half,0))+33,
-              b.x-Math.floor(range(speed,up,100))+34);
+            const minEdge=Math.max(jump+Math.ceil(range(fast,-half,0))+27,
+              b.x-Math.floor(range(speed,up,100))+28);
             const maxEdge=Math.min(jump+276,b.right-Math.ceil(range(fast,up,0))-9);
             if(maxEdge<minEdge)continue;
             const edge=Math.floor(mix(minEdge,maxEdge,.45));
+            // Leave space under the previous rooftop for the cat itself.
+            // It must not catch an unrelated roof above the intended step.
+            if(upper.some(r=>r.right>jump+60&&r.x<edge&&a.y-half-r.y<33))continue;
             // Do not create an inaccessible half-step beside a rising floor.
             const next=get(a.next);
             if(next&&next.x<edge&&next.y-a.y< -15)continue;
@@ -234,62 +416,37 @@
     function decorate(r){
       if(r.step||r.intro||r.finish||r.decorated)return;
       r.decorated=true;
-      const next=get(r.next),len=r.right-r.x;
-      if(next){
-        const gap=next.x-r.right;
-        if(r.tier<3&&r.link<0&&rng()<[.73,.68,.54][r.tier]){
-          const n=clamp(Math.round(gap/36),2,5);
-          for(let i=0;i<n;i++){
-            const v=(i+.5)/n;
-            const height=(r.tier===0?58:34)+(r.detail%19);
-            const kind=r.detail%3===0?'fish':i===0||i===n-1?'kibble':undefined;
-            snack(r.right+v*gap,mix(r.y,next.y,v)-23-height*Math.sin(v*Math.PI),kind);
-          }
-        }
-      }
       if(r.tier>=3){
-        const allowance=r.link>=0?r.takeoff-79:r.right-101;
-        const start=r.x+(r.tier===4?174:162);
+        const allowance=r.link>=0?r.takeoff-133:r.right-158;
+        const start=Math.max(r.x+(r.tier===4?174:162),r.clearance||0);
         let x=start+floor(0,25);
         while(x<allowance){
           const style=(hazardNo*5+Math.floor(seed%7)+r.tier)%kinds.length;
           hazardNo++;
           const above=roofs.some(p=>p.step&&p.tier===r.tier&&p.x-32<=x&&p.right+86>=x);
-          if(above){x+=133;continue;}
+          const entry=roofs.some(p=>p.step&&p.next===r.i&&p.right-30<=x&&
+            p.right+range(fast,r.y-p.y,0)+66>=x);
+          if(above||entry){x+=133;continue;}
           barrier(r,x,style);
-          if(style===7)snack(x,r.y-14,'kibble');
-          else if(rng()<.55){
-            snack(x-19,r.y-53);snack(x+7,r.y-62);snack(x+33,r.y-50);
-          }
           x+=floor(206,273);
         }
       }
-      if(rng()<.72){
-        const x=r.x+len*(r.tier>=3?.2:.49);
-        if(rng()<.22)snack(x,r.y-21,true);
-        else{
-          const wave=r.detail%4;
-          snack(x-16,r.y-19-(wave===1?14:0));
-          snack(x+15,r.y-19-(wave===0?18:wave===2?10:0));
-          if(wave===2)snack(x+43,r.y-18);
-        }
-      }
     }
-
+    const trail=snackTrail(stage,seed,false,get,roofs,hazards,snack);
+    // A walk-off near a streaming boundary needs to see the next set of
+    // stairs before committing. Leave one stair span and one long rooftop
+    // in reserve beyond the publicly visible extent.
+    const stairsAhead=stage.roofs?0:680,roofAhead=stage.roofs?0:720;
     function more(){
       const boundary=stage.roofs?goal:extent+4180;
       // A buffer beyond the decoration boundary lets us plan crossovers
       // between independent rows across chunk boundaries.
       for(let tier=0;tier<5;tier++)populate(tier,boundary+(stage.roofs?0:990));
       for(let tier=1;tier<5;tier++)climb(tier,boundary);
-      for(const r of roofs){
-        if(r.right<=boundary)decorate(r);
-        if(r.finish&&!r.decorated){
-          r.decorated=true;
-          for(let k=0;k<4;k++)snack(goal-101+k*24,r.y-19);
-        }
-      }
-      roofs.sort(leftToRight);hazards.sort(leftToRight);arrange(roofs,hazards);
+      for(const r of roofs)if(r.right<=boundary)decorate(r);
+      roofs.sort(leftToRight);hazards.sort(leftToRight);
+      trail.extend(boundary-stairsAhead,goal);
+      arrange(roofs,hazards);
       extent=boundary;
     }
     more();
@@ -298,6 +455,7 @@
       opening(x,roofs[0].y);
     }
     function retire(edge){
+      trail.retire(edge);
       for(let i=roofs.length-1;i>=0;i--){
         const r=roofs[i];
         if(r.right<edge){lookup.delete(r.i);roofs.splice(i,1);}
@@ -306,8 +464,8 @@
       while(food.length&&food[0].x<edge)food.shift();
       while(hazards.length&&hazards[0].x<edge)hazards.shift();
     }
-    return {roofs,food,hazards,goal,more,reveal,approach,retire,get,
-      get extent(){return extent;}};
+    return {paths:trail.paths,roofs,food,hazards,goal,more,reveal,approach,retire,get,
+      get extent(){return extent-stairsAhead-roofAhead;}};
   }
 
   // Original rolling districts. The tall facades meet on shared plazas,
@@ -324,15 +482,7 @@
       roofs.push(r);lookup.set(r.i,r);
       return r;
     }
-    function trail(a,b,velocity=368) {
-      const gap=b.x-a.right, n=clamp(Math.round(gap/29),3,6);
-      for(let j=0;j<n;j++) {
-        const t=(j+.5)/n, x=a.right+t*gap;
-        const sec=(x-a.right+22)/stage.speed;
-        const rise=velocity*sec-.5*GRAVITY*sec*sec;
-        snack(x,Math.min(a.y-rise-21,mix(a.y,b.y,t)-20));
-      }
-    }
+    const trail=snackTrail(stage,seed,true,id=>lookup.get(id),roofs,hazards,snack);
     // The first jump reproduces the supplied composition on every seed.
     roof(-240,192,469,0);
     let plaza=roof(374,224,354,1);
@@ -390,7 +540,7 @@
 
     function district() {
       const difficulty=stage.roofs?stage.depth:Math.min(2,1+pass*.45);
-      const speed=stage.speed,maxSpeed=stage.roofs?speed:254;
+      const speed=stage.speed,maxSpeed=speedLimit(stage);
       const upFirst=index===1 || (index!==2 && rng()<.65);
       const high=integer(-46,-23), low=integer(296,317);
       const center=integer(209,232);
@@ -440,8 +590,6 @@
           const top=roof(upper.right+gap,uy,width,integer(0,3),'high');
           top.ramp=junction;
           upper.next=top.i;
-          trail(upper,top,!k?399:integer(349,389));
-          if(k && (rng()<.26||type==='sky'&&k===2))snack(top.x+width*.56,uy-20,true);
 
           // Every upper gap has a landing below the normal walk-off trajectory.
           // Lower jumps have a large takeoff window and much longer runways.
@@ -452,7 +600,6 @@
             const height=integer(18,22),style=integer(0,2);
             hazards.push({x,y:ly,h:height,w:13,kind:kinds[style][0],style,hit:false,cleared:false,hitAt:-1,roof:lower.i});
             lower.right=right;
-            snack(x-26,ly-54);snack(x,ly-64);snack(x+26,ly-54);
           } else {
             const dx=ly-lower.y;
             const catchDistance=Math.floor(speed*Math.sqrt(2*(ly-upper.y)/fallGravity(100)));
@@ -464,28 +611,20 @@
               lower.next=down.i;upper.link=down.i;
               if(switchUp)lower.link=top.i;
             }
-            if(k && !switchUp && rng()<.42)snack(x+23,ly-21);
           }
           top.below=down.i;
           if(same)upper.link=down.i;
-          if(rng()<.64||!k) {
-            const x=top.x+width*.47;
-            if(rng()<.24)snack(x,ly-19,true);
-            else {snack(x-12,ly-18);snack(x+12,ly-18);}
-          }
           upper=top;lower=down;
         }
         const finish=stage.roofs && part===stops.length-1;
         const x=lower.right+integer(61,82);
-        plaza=roof(x,endY,finish?477:integer(246,317),integer(0,5),'both',finish);
+        const runway=upper.right+Math.ceil(range(maxSpeed,endY-upper.y,0))-x+28;
+        plaza=roof(x,endY,finish?477:Math.max(runway,integer(246,317)),integer(0,5),'both',finish);
         upper.next=lower.next=plaza.i;
-        if(finish) {
-          goal=x+213;
-          for(let j=0;j<5;j++)snack(x+58+27*j,endY-18);
-        } else if(rng()<.55)snack(x+(plaza.right-x)*.51,endY-19,true);
-        else for(let j=0;j<3;j++)snack(x+92+j*25,endY-19);
+        if(finish)goal=x+213;
       }
-      roofs.sort((a,b)=>a.x-b.x);
+      roofs.sort((a,b)=>a.x-b.x);hazards.sort((a,b)=>a.x-b.x);
+      trail.extend(plaza.right,goal);
       arrange(roofs,hazards);
       pass++;
     }
@@ -495,11 +634,12 @@
       opening(x,roofs[0].y);
     }
     function retire(edge){
+      trail.retire(edge);
       while(roofs.length&&roofs[0].right<edge)lookup.delete(roofs.shift().i);
       while(food.length&&food[0].x<edge)food.shift();
       while(hazards.length&&hazards[0].x<edge)hazards.shift();
     }
-    return {roofs,food,hazards,goal,more:district,reveal,approach,retire,
+    return {paths:trail.paths,roofs,food,hazards,goal,more:district,reveal,approach,retire,
       get:id=>lookup.get(id),get extent(){return plaza.right;}};
   }
 
@@ -516,8 +656,10 @@
       this.onEvent=onEvent;
       this.time=0; this.x=START; this.y=140; this.speed=this.stage.speed;
       this.vy=-170; this.viewY=0; this.lastHeight=224;
+      this.airPose=0;this.apexY=this.y;this.launchV=0;this.glide=0;
       this.roof=null; this.lastRoof=0;
       this.held=false;this.launched=false;this.cut=false;
+      this.preparing=false;this.pressAt=this.launchAt=this.releaseAt=this.holdCredit=0;
       this.grace=this.buffer=this.flight=this.landing=this.chew=0;
       this.snacks=this.weight=this.stride=this.form=0;
       this.hits=this.stumble=this.fallProtection=this.formDelay=0;
@@ -555,16 +697,48 @@
       this.revealFood();
       this.state='running'; this.onEvent('start');
     }
+    // A stationary finger and a slide start the same way. Show a short
+    // crouch while reading the direction. Never spend a takeoff window at
+    // the edge, and let the keyboard and buffered air inputs act directly.
+    touch(){
+      if(!this.roof||this.skid>0||this.state!=='running'){this.press();return;}
+      const wait=Math.min(4*STEP,(this.roof.right-this.x-14)/this.speed);
+      if(wait<STEP){this.press();return;}
+      this.pressAt=this.time;this.launchAt=this.time+wait;
+      this.preparing=true;this.held=true;
+    }
+    aimSlide(){
+      // A few pixels of downward travel are enough to wait for the rest of
+      // a slow swipe. A stationary hold only waits four simulation ticks.
+      if(this.preparing&&this.roof){
+        this.launchAt=Math.max(this.launchAt,Math.min(this.pressAt+.10,
+          this.time+(this.roof.right-this.x-14)/this.speed));
+      }
+    }
     press() {
+      this.holdCredit=this.preparing?this.time-this.pressAt:0;
+      this.preparing=false;
       if(this.state==='ready'){this.start();return;}
       if(this.state!=='running')return;
       this.held=true; this.buffer=BUFFER; this.tryJump();
     }
-    release() {this.held=false;if(this.launched)this.cut=true;}
+    release() {
+      if(this.preparing)this.press();
+      // Credit the crouch to the hold so a touch and a key press of the
+      // same duration have the same rise, including very short taps.
+      if(this.held)this.releaseAt=this.time+this.holdCredit;
+      this.held=false;
+      if(this.launched&&!this.cut&&this.time+1e-8>=this.releaseAt)this.cut=true;
+    }
+    cancelInput(){
+      this.preparing=false;this.releaseAt=this.holdCredit=0;this.buffer=0;
+      this.release();
+    }
     tryJump() {
       if(this.buffer<=0||(!this.roof&&this.grace<=0))return;
       this.skid=0;this.diving=false;this.fallCue=false;
-      this.vy=-jumpSpeed(this.weight);
+      this.launchV=jumpSpeed(this.weight);
+      this.vy=-this.launchV;this.apexY=this.y;this.airPose=0;
       this.roof=null;
       this.grace=this.buffer=this.landing=this.flight=0;
       this.launched=true;this.cut=!this.held;
@@ -575,7 +749,7 @@
     get playerX(){return START-this.lead;}
     slide(){
       if(this.state!=='running'||this.skid>.22||this.diving)return;
-      this.release();this.buffer=0;
+      this.cancelInput();
       if(!this.roof){
         // A down swipe can interrupt a jump at any height. A fast dive can
         // pass through the thin ledges, but always checks the street below.
@@ -583,7 +757,7 @@
         this.dropFloor=this.flight<.155&&this.y<=this.lastHeight+2? -Infinity:this.y+44;
         this.onEvent('dive');
       }else{
-        this.skid=.565;this.landing=0;this.onEvent('slide');
+        this.skid=.735;this.landing=0;this.onEvent('slide');
       }
     }
 
@@ -620,6 +794,14 @@
         }
       }else{
         const aim=this.predict(),height=this.lastHeight-this.y;
+        // Advance the twelve drawings by physical flight progress. Releasing
+        // early accelerates the ascent phase. Never rewind when the predicted
+        // landing changes to a lower tier.
+        this.apexY=Math.min(this.apexY,this.y);
+        const drop=Math.max(16,Math.min(315,(aim?aim.y:this.lastHeight+130)-this.apexY));
+        const phase=this.vy<0&&this.launchV>0?6*(1+this.vy/this.launchV):
+          6+6*Math.sqrt(Math.max(0,this.y-this.apexY)/drop);
+        this.airPose=Math.min(11.999,Math.max(this.airPose,phase));
         const focus=aim?aim.y-framing(aim):this.deathY-220;
         const progress=smooth(this.flight/(this.launched?.805:.65));
         const look=clamp((focus-from)*progress,-99,Math.max(93,-height+112));
@@ -637,7 +819,7 @@
       const bottom=Math.min(this.y-242,this.deathY-211);
       if(this.viewY<bottom){this.viewY=bottom;this.viewV=Math.max(this.viewV,this.vy*.72);}
       if(this.viewY>this.y-62){this.viewY=this.y-62;this.viewV=Math.min(this.viewV,this.vy*.54);}
-      const ahead=(this.roof?0:6.8)+this.slideBlend*8-this.stumble*21-this.landing*11;
+      const ahead=(this.roof?0:6.8)-this.glide*4-this.stumble*21-this.landing*11;
       this.leadV+=(48*(ahead-this.lead)-13.65*this.leadV)*dt;
       this.lead+=this.leadV*dt;
     }
@@ -671,11 +853,13 @@
       this.landing=.258;this.stride=.42;this.flight=0;this.launched=false;
       this.fallCue=false;
       this.onEvent('land',impact);
-      if(this.diving){this.diving=false;this.skid=.51;this.onEvent('slide');}
+      if(this.diving){this.diving=false;this.skid=.635;this.onEvent('slide');}
       this.tryJump();
     }
     step(dt=STEP) {
       if(this.state!=='running')return;
+      if(this.preparing&&this.time+1e-8>=this.launchAt)this.press();
+      if(!this.held&&this.launched&&this.time+1e-8>=this.releaseAt)this.cut=true;
       this.time+=dt;
       this.landing=Math.max(0,this.landing-dt);this.chew=Math.max(0,this.chew-dt);
       this.buffer=Math.max(0,this.buffer-dt);this.grace=Math.max(0,this.grace-dt);
@@ -684,16 +868,21 @@
       this.stumble=Math.max(0,this.stumble-dt);
       this.fallProtection=Math.max(0,this.fallProtection-dt);
       const {roofs,food,hazards,goal}=this.map;
+      this.speed=paceAt(this.stage,this.time);
       if(!this.stage.roofs) {
-        this.speed=this.stage.speed+Math.min(36,this.time*.42);
         while(this.map.extent<this.x+Math.max(1900,this.screenRight+640))this.map.more();
         const edge=this.x-this.retireBehind;
         if(edge>this.lastRetire+97){this.map.retire(edge);this.lastRetire=edge;}
       }
       this.skid=Math.max(0,this.skid-dt);
       const sliding=this.skid>0||this.diving;
-      this.slideBlend+=(Number(sliding)-this.slideBlend)*(1-Math.exp(-dt*(sliding?32:18)));
-      this.x+=this.speed*dt;
+      const lean=this.diving?1:smooth(this.skid/.148);
+      this.slideBlend+=(lean-this.slideBlend)*(1-Math.exp(-dt*(sliding?16:20)));
+      // Carry a small forward impulse through the slide, including the first
+      // instant off a lip. Never apply braking to the base running speed.
+      const coast=this.roof?smooth(this.skid/.195):0;
+      this.glide+=(coast-this.glide)*(1-Math.exp(-dt*(coast>this.glide?10:13)));
+      this.x+=this.speed*(1+.074*this.glide)*dt;
       if(this.lastRoof||this.runway){
         // Leave room for the next snack after a rich stretch of rooftops.
         const burn=(this.roof?2.55+.058*this.weight:.71+.035*this.weight)+.38*Math.max(0,this.weight-72);
@@ -703,7 +892,10 @@
         const prev=Math.floor(this.stride*2);
         this.stride+=this.speed*dt/(this.form===2?92:99);
         if(!sliding&&Math.floor(this.stride*2)!==prev&&this.landing<.133)this.onEvent('paw',++this.steps);
-        if(this.x>this.roof.right+4){this.grace=GRACE;this.roof=null;}
+        if(this.x>this.roof.right+4){
+          this.grace=GRACE;this.roof=null;
+          this.airPose=6;this.apexY=this.y;this.launchV=0;
+        }
       }
       if(!this.roof){
         this.flight+=dt;
@@ -738,6 +930,7 @@
         if(h.x>this.x+32)break;
         if(h.hit||h.cleared||h.x<this.x-55)continue;
         if(this.roof&&this.roof.i!==h.roof)continue;
+        if(this.vy<0&&h.y<this.lastHeight-32)continue;
         const offset=h.x-this.x;
         if(Math.abs(offset)>h.w-1.8||this.y>h.y+4)continue;
         const overhead=h.kind==='sign';
@@ -777,7 +970,7 @@
       }
     }
   }
-  const api={Run,courses,STEP,START,HEIGHTS,DEATH,kinds,treats,clamp,mix,smooth,random,range,foodChance,fallGravity,jumpSpeed};
+  const api={Run,courses,STEP,START,HEIGHTS,DEATH,kinds,treats,clamp,mix,smooth,random,range,foodChance,fallGravity,jumpSpeed,paceAt,speedLimit};
   if(typeof module!=='undefined')module.exports=api;
   else root.Muchi=api;
 })(typeof window!=='undefined'?window:globalThis);

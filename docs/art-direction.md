@@ -1,6 +1,6 @@
 # Muchineko art and sound
 
-Built-in Imagegen generated the transparent source drawings from the supplied Muchineko concept and successive character studies. All eight selected PNGs are in [art](../art). The source photos are not distributed with the game.
+Built-in Imagegen generated the transparent source drawings from the supplied Muchineko concept and successive character studies. All twelve selected PNGs are in [art](../art). The source photos are not distributed with the game.
 
 ## The cat
 
@@ -8,7 +8,13 @@ The run cycle uses separate poses for stretch, front contact, gathering, rear co
 
 ![The eight running cels in each weight class](animation-check.png)
 
-The first two rows in each action sheet form the eight-frame gallop. The last row supplies the crouch, leap, descent and landing. Each cel contains a complete drawing. The [light](../art/neko-light.png), [round](../art/neko-round.png) and [heavy](../art/neko-heavy.png) sheets use the same ordering. The six [seated drawings](../art/neko-rest.png) are used in the menus, homecoming and app icon.
+The first two rows in each action sheet form the eight-frame gallop. The last row supplies crouch, cover and contact poses. Each cel contains a complete drawing. The [light](../art/neko-light.png), [round](../art/neko-round.png) and [heavy](../art/neko-heavy.png) sheets use the same ordering. The six [seated drawings](../art/neko-rest.png) supply the homecoming poses and app icon.
+
+![Jump sequences and slides at three weights](motion.png)
+
+The [jump and slide sheets](motion-art.md) add twelve airborne drawings and a dedicated slide for each weight. The importer registers the jump poses around the centre of the painted silhouette. Rising speed drives the first six poses. Distance to the predicted landing drives the next six. The sequence can speed up during a dive or slow down on a long drop.
+
+The title and pause portraits use one 3D model. During a grooming cycle the near paw rises for two licks, sweeps behind the ear and strokes the cheek. The portrait keeps a separate clock while the game is paused. The small version uses bolder contours and lighter screentone.
 
 The importer checks transparent margins, writes source rectangles to `web/frames.js` and maps the drawings to the game palette, then produces lossless WebP textures. Only the cat’s fur reaches pure white. The paper grain is painted before the player, so it never tints the white coat. Weight changes select a different sheet while the cat is on a surface. The minimum interval between switches prevents flashing at a weight boundary.
 
@@ -58,7 +64,7 @@ The [sun texture](../web/sun.js) contains the vertical fade of the disc and seve
 
 The original instrumental **Last Light** and the city ambience **Distant City** were made for Muchineko using OpenAI Sound. The 84-second musical loop and 33.75-second street loop have crossfades baked into the audio before compression. [The mixer](../web/mix.js) decodes the local files on the first interaction, then schedules their levels and the music filter on the Web Audio clock. Pausing softens the percussion. The climb takes the city farther away. Both tracks return without restarting when the cat reaches the ground.
 
-[The effects](../web/sound.js) are synthesized with oscillators, envelopes, filtered noise, a short stereo room and a shared compressor. Weight changes pitch and landing energy. Paw contacts change with the surface. [The audio test](../tests/audio.cjs) compares the loudest weighted 100 ms of each foreground cue and checks for excessive peaks when multiple events coincide. The repeated footfalls are deliberately quieter.
+[The effects](../web/sound.js) are synthesized with oscillators, envelopes, filtered noise, a short stereo room and a shared compressor. Weight changes pitch and landing energy. Paw contacts change with the surface. [The audio test](../tests/audio.cjs) compares the loudest weighted 100 ms of each foreground cue and checks for excessive peaks when multiple events coincide. The repeated footfalls are deliberately quieter. Music and effects have separate gains ahead of the compressor. The effects gain includes the room echoes and city loop. Moving either slider applies a 25 ms ramp to avoid clicks.
 
 ## Imagegen prompts
 

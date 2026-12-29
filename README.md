@@ -2,15 +2,15 @@
 
 Run home across the city as a black-and-white cat. Eat along the way, but leave yourself enough spring for the next gap.
 
-**[Play Muchineko](https://umr414.github.io/Muchineko/)** · [Download the web build](https://github.com/umr414/Muchineko/releases/latest) · [Art, sound and shader notes](docs/art-direction.md)
+**[Play Muchineko](https://umr414.github.io/Muchineko/play.html)** · [Download the web build](https://github.com/umr414/Muchineko/releases/latest) · [Art, sound and shader notes](docs/art-direction.md)
 
 ![Muchineko at the station](docs/opening.png)
 
 ## Play the web preview
 
-On this branch, you can open Routes and the practice guide while the city loads. If you tap Play early, the camera rises to the sun. The ring tracks completed artwork files. Tap Back to return to the menu, or wait for the camera to descend and start the run.
+You can open Routes and the practice guide while the city loads. If you tap Play early, the camera rises to the sun. The ring tracks completed artwork files. Tap Back to return to the menu, or wait for the camera to descend and start the run.
 
-[Open the game in your browser](https://umr414.github.io/Muchineko/) and turn your phone sideways. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
+[Open the game](https://umr414.github.io/Muchineko/play.html) and turn your phone sideways. This link checks for a fresh version, even if you have the previous one open. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
 
 For a standalone copy, download `Muchineko.html` from [Releases](https://github.com/umr414/Muchineko/releases/latest) and open it in a browser. To host it yourself, extract `Muchineko-Web.zip` and serve the extracted folder over HTTPS or localhost. Both downloads include all the game art, audio and fonts.
 
@@ -27,9 +27,10 @@ For a standalone copy, download `Muchineko.html` from [Releases](https://github.
 | Endless | Endless | E on the title |
 | Pause or go back | Pause or back arrow | P or Escape |
 | Retry from the same seed | Retry on the pause screen | R during a run |
+| Adjust music and effects | Sliders icon on the title or pause screen | Tab to a slider, then use the arrow keys |
 | Mute or restore all audio | Speaker on the title or pause screen | Focus the speaker, then Enter |
 
-Only the duration of a hold affects jump height. No force sensor is used. The game supports portrait and landscape. Landscape gives the widest view of upcoming gaps.
+Hold longer to jump higher. Weight also affects height. Slide to glide under an obstacle, then jump directly out of the slide. After the first six seconds, the cat and the scrolling speed up gradually. The game supports portrait and landscape. Landscape gives the widest view of upcoming gaps.
 
 ## Test from a phone on Wi-Fi
 
@@ -49,9 +50,11 @@ If the address works on the computer but the phone times out, check for guest Wi
 | ![Crossing the utility poles](docs/upper-route.png) | ![Old rooftop and awning](docs/linear.png) |
 | ![Street level](docs/lower-route.png) | ![Landing on the original roofs](docs/linear-late.png) |
 
-Each layout offers Morning walk, Above the wires, Home by dusk and Endless. Finite courses rank successful finishes by snacks. Endless ranks runs by distance. Best results are saved locally for each layout and course, together with the layout preference and sound setting.
+Each layout offers Morning walk, Above the wires, Home by dusk and Endless. Finite courses rank successful finishes by snacks. Endless keeps a snack record alongside your best distance. Check the pause or results screen to see both. Best results are saved locally for each layout and course, together with the layout preference and sound setting.
 
 ## Snacks and weight
+
+At each fork, look for the line of snacks. Follow its arc up to the wires or drop with it to the street. Other paths stay open. Retry repeats the trail, while a new seed can lead you a different way.
 
 | Food | Score |
 | --- | --- |
@@ -70,7 +73,11 @@ After a fall the camera flies up to the sun and automatically returns to the sam
 
 ## Audio
 
-Audio starts on the first interaction. **Last Light** is an original instrumental lo-fi loop. Independent city ambience grows softer above the wires and stronger near the road. Both loops keep their position while the camera travels and while you pause. The speaker controls the whole mix. Muting or leaving the page fades the master level before suspending audio.
+Audio starts on the first interaction. **Last Light** is an original instrumental lo-fi loop. Independent city ambience grows softer above the wires and stronger near the road. Both loops keep their position while the camera travels and while you pause. Open the sliders on the title or pause screen to preview the mix. Music starts at 85% and sound effects at 60%. The effects slider also controls the city ambience. Both levels save automatically. The speaker controls the whole mix. Muting or leaving the page fades the master level before suspending audio.
+
+| Sound settings | Belly slide |
+| --- | --- |
+| ![Sound levels](docs/sound.png) | ![Sliding along the roof](docs/slide.png) |
 
 ## Development
 
@@ -86,8 +93,10 @@ Use Node 20.12 or newer. Run `npm install` once. For browser tests, install Play
 | `npm run test:startup` | Hold back one texture and test early Play, cancellation, retry and reduced motion. |
 | `npm run test:web` | Check the current bundle, glass optics, audio, responsive UI, touch, keyboard, camera, retries and offline play. |
 | `npm run test:finish` | Play both layouts through the browser, compare scores and advance to the next course. Append `-- --offline` to test the single HTML file without a server. |
+| `npm run test:settings` | Check independent levels, touch and keyboard control, mute, pause and saved settings. |
+| `npm run test:motion` | Check grooming on the title and pause screens with both renderers and reduced motion. |
 | `npm run test:audio` | Check foreground loudness, all nine treats, landing impact, simultaneous effects and mute. Set `VERBOSE=1` for individual levels. |
-| `npm run assets` | Rebuild the WebP art and sprite coordinates from the eight source PNGs. |
+| `npm run assets` | Rebuild the WebP art and sprite coordinates from the twelve source PNGs. See the [motion sheets and prompts](docs/motion-art.md). |
 | `npm run icons` | Render the app icons from the seated cat. |
 
 Use [Morning walk, seed 42](http://127.0.0.1:4173/?route=0&seed=42&layout=layered) to repeat a route. The URL accepts `route` from 0 to 3, `seed` from 0 to 4294967295 and `layout=layered` or `layout=linear`. The generator uses separate random streams for architecture and food. In Endless the simulation removes old blocks behind the viewport.

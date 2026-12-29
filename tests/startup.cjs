@@ -15,7 +15,7 @@ async function inspect(browser,url,mode){
  try{
    await p.route('**/art/shops.webp',async r=>{await hold;if(mode==='failure')await r.abort();else await r.continue();},{times:1});
    await p.goto(url,{waitUntil:'domcontentloaded'});
-   await p.waitForFunction(()=>document.getElementById('begin').style.opacity==='1'&&Object.keys(Muchi.art.textures).length===7,{},{timeout:45000});
+   await p.waitForFunction(()=>document.getElementById('begin').style.opacity==='1'&&Object.keys(Muchi.art.textures).length===11,{},{timeout:45000});
    const state=()=>p.evaluate(()=>({travel:document.getElementById('loading').className,exited:document.getElementById('foyer').hidden,ready:document.getElementById('loading').hidden}));
    const tap=async selector=>{const a=await p.locator(selector).boundingBox();assert(a,selector);await p.touchscreen.tap(a.x+a.width*.5,a.y+a.height*.5)};
    const shot=name=>p.screenshot({path:path.join(dest,mode+'-'+name+'.png')});
@@ -27,14 +27,14 @@ async function inspect(browser,url,mode){
      assert(!(await p.locator('#loadingBack').isVisible()));
      await Promise.all([p.waitForEvent('domcontentloaded'),tap('#loading')]);
      await p.locator('#loading').waitFor({state:'hidden'});
-     assert.equal(await p.evaluate(()=>Object.keys(Muchi.art.textures).length),8);
+     assert.equal(await p.evaluate(()=>Object.keys(Muchi.art.textures).length),12);
      assert.deepEqual(errors,[]);
      console.log('An interrupted download can be retried without a broken scene.');
      return;
    }
    await shot('sun');
    assert.equal((await state()).exited,false);assert.equal((await state()).ready,false);
-   assert.equal(await p.locator('#loadingText').textContent(),'Loading city  ·  7 / 8');
+   assert.equal(await p.locator('#loadingText').textContent(),'Loading city  ·  11 / 12');
    await tap('#loadingBack');await p.waitForFunction(()=>document.getElementById('begin').style.opacity==='1' && !document.getElementById('begin').disabled);
    await tap('#mapBtn');await p.waitForFunction(()=>document.getElementById('coursePicker').style.opacity==='1');
    await tap('#mapStyle button:last-child');

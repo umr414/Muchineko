@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {Run,courses,STEP,range,fallGravity,foodChance,treats,HEIGHTS}=require('../web/game.js');
+const {Run,courses,STEP,range,speedLimit,fallGravity,foodChance,treats,HEIGHTS}=require('../web/game.js');
 const plan=require('../tools/inputs.cjs');
 
 function advance(g,seconds) {
@@ -174,7 +174,7 @@ for(const layout of layouts)test(layout+' geometry is seeded, varied and reachab
         for(let x=500;x<g.map.extent;x+=842)
           assert(roofs.filter(r=>r.x<=x&&r.right>=x).length<=2);
       }
-      const widths={low:0,high:0},counts={low:0,high:0},fast=index===3?254:g.speed;
+      const widths={low:0,high:0},counts={low:0,high:0},fast=speedLimit(g.stage);
       for(const r of roofs){
         for(const target of [r.next,r.link]){
           if(target<0)continue;

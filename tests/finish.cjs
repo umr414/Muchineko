@@ -8,6 +8,7 @@ const {chromium}=require('playwright');
 const makeServer=require('../tools/serve.cjs');
 const plan=require('../tools/inputs.cjs');
 const offline=process.argv.includes('--offline');
+const mode=process.argv.includes('--trail')?'trail':'cross';
 const folder=path.resolve(__dirname,'..','.work',offline?'offline-runs':'browser');
 const fps=20;
 const seed=42;
@@ -40,7 +41,7 @@ fs.mkdirSync(folder,{recursive:true});
     },fps);
     const scores={};
     for(const layout of ['layered','linear']){
-      const {events,route,frames}=plan({seed,layout,approach:true,fps});
+      const {events,route,frames}=plan({seed,layout,approach:true,fps,mode});
       assert.equal(route.state,'won');
       await p.goto(address+'?seed='+seed);
       await p.locator('#loading').waitFor({state:'hidden'});

@@ -87,7 +87,8 @@
           <span class="wordmark"><span lang="ja" aria-hidden="true">むちねこ</span> Muchineko</span>
           <div id="preferences" class="settings">
             <button class="icon" id="home" data-glass="subtle" aria-label="Return to title"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9v11h5v-6h4v6h5V9" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"/></svg></button>
-            <button class="icon" id="sound" data-glass="subtle" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3z"/><g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path id="waves" d="M15.4 8.8a4.8 4.8 0 0 1 0 6.4M18 6.3a8.3 8.3 0 0 1 0 11.4"/><path id="muted" d="M16 10l5 5m0-5-5 5"/></g></svg></button>
+            <button class="icon" id="settings" data-glass="subtle" aria-label="Sound settings" title="Sound settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="mixOverlay"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h3m5.5 0H21M3 16h9.5m5.5 0h3"/><circle cx="8.75" cy="8" r="2.6"/><circle cx="15.25" cy="16" r="2.6"/></g></svg></button>
+            <button class="icon soundToggle" id="sound" data-glass="subtle" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3z"/><g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path class="waves" d="M15.4 8.8a4.8 4.8 0 0 1 0 6.4M18 6.3a8.3 8.3 0 0 1 0 11.4"/><path class="muted" d="M16 10l5 5m0-5-5 5"/></g></svg></button>
             <button class="icon" id="full" data-glass="subtle" hidden aria-label="Full screen"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
           </div>
         </div>
@@ -115,6 +116,23 @@
         </div>
       </div>
     </section>
+    <section id="mixOverlay" role="dialog" aria-modal="true" aria-labelledby="mixTitle" hidden>
+      <div id="mixPanel" data-glass="panel">
+        <header>
+          <h2 id="mixTitle">Sound<span aria-hidden="true" lang="ja" class="kana">音量</span></h2>
+            <button class="icon soundToggle" id="mixMute" data-glass="subtle" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3z"/><g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path class="waves" d="M15.4 8.8a4.8 4.8 0 0 1 0 6.4M18 6.3a8.3 8.3 0 0 1 0 11.4"/><path class="muted" d="M16 10l5 5m0-5-5 5"/></g></svg></button>
+          <button class="icon" id="mixClose" data-glass="subtle" aria-label="Close sound settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" fill="none"/></svg></button>
+        </header>
+        <div class="mixRow">
+          <label for="musicLevel">Music</label><output id="musicValue" for="musicLevel"></output>
+          <input type="range" id="musicLevel" min="0" max="100" step="1" value="85">
+        </div>
+        <div class="mixRow">
+          <label for="effectsLevel">Sound effects</label><output id="effectsValue" for="effectsLevel"></output>
+          <input type="range" id="effectsLevel" min="0" max="100" step="1" value="60">
+        </div>
+      </div>
+    </section>
     <div class="reader" aria-live="polite" id="status"></div>
   </main>
   <script src="game.js"></script>
@@ -139,6 +157,7 @@
   <script src="passage.js"></script>
   <script src="mix.js"></script>
   <script src="sound.js"></script>
+  <script src="settings.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

@@ -60,7 +60,7 @@ async function load(page,url) {
       weight:document.querySelector('#meterText [lang=ja]').textContent,
       fonts:document.fonts.check('500 14px Zen','むちねこ体重')&&document.fonts.check('400 16px Space')};
   });
-  assert.equal(r.art,8);assert(r.fonts);assert(r.whites>120,'true white fur');
+  assert.equal(r.art,12);assert(r.fonts);assert(r.whites>120,'true white fur');
   assert.equal(r.weight,'体重');assert(r.title);
   return r;
 }

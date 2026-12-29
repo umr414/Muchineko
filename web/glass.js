@@ -297,7 +297,7 @@ void main(){
         if(e.type==='pointermove'&&!hit&&!this.held)return;
         if(!down&&e.type!=='pointermove')this.held=null;
         if(down){
-          this.held=hit&&hit.id!=='panel'?hit:null;
+          this.held=hit&&hit.dataset.glass!=='panel'?hit:null;
           if(this.held?.tagName==='BUTTON'&&!this.held.classList.contains('navBtn')){
             this.rebounds.set(this.held,performance.now());
           }
@@ -349,6 +349,7 @@ void main(){
         for(let p=node.parentElement;p&&p!==panel&&p!==$('overlay')&&p!==$('game');p=p.parentElement){
           if(p.style.opacity!=='')opacity*=Number(p.style.opacity);
         }
+        if(this.menu&&node!==panel&&panel.contains(node)&&panel.style.opacity!=='')opacity*=Number(panel.style.opacity);
         if(opacity<.002)continue;
         this.lenses.push({node,kind:kinds[node.dataset.glass],x:b.left,y:b.top,w:b.width,h:b.height,r,opacity,
           clip:this.menu&&node!==panel&&panel.contains(node)?panelBox:screen});

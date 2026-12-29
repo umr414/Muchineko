@@ -20,15 +20,15 @@
       this.mode='title';this.height=0;
       this.tracks=[{name:'Last-Light',duration:84},{name:'Distant-City',duration:33.75}];
     }
-    connect(a,bus){
+    connect(a,music,effects){
       this.ctx=a;
       const cutoff=this.filter=a.createBiquadFilter();
       cutoff.type='lowpass';cutoff.frequency.value=mixes[this.mode][2];cutoff.Q.value=-2;
-      cutoff.connect(bus);
+      cutoff.connect(music);
       for(const [i,part] of this.tracks.entries()){
         const gain=a.createGain();gain.gain.value=0;
         part.volume=gain.gain;
-        gain.connect(i?bus:this.filter);
+        gain.connect(i?effects:this.filter);
         part.ready=false;
         this.load(a,part,gain,i).catch(e=>{
           if(this.ctx===a)console.warn('Could not load '+part.name+'.',e.message);

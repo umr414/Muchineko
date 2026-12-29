@@ -44,10 +44,65 @@ SOFTWARE.
     const p=nodes[Math.max(0,i-1)][j],q=nodes[i][j],r=nodes[i+1][j],s=nodes[Math.min(i+2,nodes.length-1)][j];
     return q+.5*a*(r-p+a*((2*p-5*q+4*r-s)+a*(3*(q-r)+s-p)));
   }
+  // Both portraits use the same idle. Wind it out with the menu blend so
+  // route selection, takeoff and reduced motion always win over grooming.
+  function groom(p,strength=1) {
+    if(!strength||p.force)return;
+    const t=p.time%11.8;
+    if(t<2.82||t>=7.65)return;
+    const ramp=(a,b)=>smooth((t-a)/(b-a));
+    const beat=(a,b,c,d)=>ramp(a,b)*(1-ramp(c,d));
+    const lift=beat(2.91,3.56,6.87,7.52);
+    const wash=beat(4.66,5.33,6.49,7.01);
+    const stroke=beat(5.29,5.74,5.78,6.09)+beat(6.13,6.51,6.57,6.95);
+    const lick=beat(3.57,3.77,3.81,4.01)+beat(4.10,4.29,4.34,4.55);
+    const relax=beat(3.32,3.59,4.58,4.9)+beat(4.98,5.23,6.74,7.13);
+    const attend=beat(2.82,3.44,6.98,7.65)*strength;
+    const strokeBend=stroke*wash;
+    p.groom=lift*strength;p.wash=wash;p.stroke=stroke;p.lick=lick*strength;
+    p.blink=max(p.blink,relax*strength);
+    p.nod=mix(p.nod,.151+.068*lick+.042*strokeBend-.18*wash,attend);
+    p.look=mix(p.look,.136-.25*wash,attend);
+    p.yaw=mix(p.yaw,-.427-.15*wash,attend);
+    p.tilt=mix(p.tilt,-.044-.175*wash-.063*strokeBend,attend);
+    p.squat+=(.095*lick+.135*strokeBend)*strength;
+    p.lean-=(.047+.058*wash)*attend;
+    p.tail+=sin(t*5.3)*.081*attend;
+  }
+
+  // A curled foreleg follows five points from toes to shoulder. Carry a
+  // circular cross-section along its tangent, once per ring, so the wrist
+  // keeps its volume as the paw turns from the mouth towards the ear.
+  const pawRings=22;
+  function liftPaw(p,frames){
+    const {groom:g,wash:w,stroke:s,lick}=p;
+    const rise=smooth((g-.14)/.86),pass=sin(w*PI);
+    const key=(a,b,c)=>mix(a,mix(b,c,w),rise);
+    const nodes=[
+      [key(.22,.069,.602+.11*s)+.11*pass,key(.38,1.089-.033*lick,2.079-.469*s),key(.953,.97,.127+.38*s)+.24*pass,.02],
+      [key(.254,.191,.748+.086*s)+.112*pass,key(.456,.951,1.887-.42*s),key(.824,.977,.271+.311*s)+.25*pass,.191],
+      [key(.31,.359,.831)+.065*pass,key(.514,.764,1.587-.331*s),key(.685,.852,.428+.213*s)+.121*pass,.184],
+      [key(.34,.475,.768),key(.614,.661,1.276-.24*s),key(.567,.592,.382+.125*s),.198],
+      [key(.343,.439,.48),key(.808,.784,1.015-.076*s),key(.371,.407,.311),.128]
+    ];
+    for(let j=0;j<=pawRings;j++){
+      const a=frames[j],v=j/pawRings;
+      for(let i=0;i<3;i++)a[i]=pathPoint(nodes,v,i);
+      const dx=pathPoint(nodes,v+.002,0)-pathPoint(nodes,v-.002,0);
+      const dy=pathPoint(nodes,v+.002,1)-pathPoint(nodes,v-.002,1);
+      const dz=pathPoint(nodes,v+.002,2)-pathPoint(nodes,v-.002,2);
+      const r=v<.25?.191*sqrt(1-(1-v*4)**2):pathPoint(nodes,v,3);
+      const len=sqrt(dy*dy+dz*dz)||1,unit=r/(sqrt(dx*dx+len*len)||1);
+      a[3]=len*unit;a[4]=-dx*dy*unit/len;a[5]=-dx*dz*unit/len;
+      a[6]=-dz*r/len;a[7]=dy*r/len;
+    }
+  }
+
   // Triangle surfaces have a shared centre line and winding around the vertical axis.
   class Rig {
     constructor(coarse=false){
       const verts=[],indices=[],patches=[];
+      this.paw=Array.from({length:pawRings+1},()=>new Float32Array(8));
       const loft=(m,n,kind,fn)=>{
         const first=verts.length;
         for(let j=0;j<=n;j++)for(let i=0;i<m;i++){
@@ -55,7 +110,11 @@ SOFTWARE.
           const p=fn(sin(a),cos(a),v,a);
           // Material sign is a signed distance to a patch, then evaluated per pixel.
           const [x,y,z,paint=1,extra=0]=p;
-          verts.push({x,y,z,paint,extra,kind,v,head:smooth((y-.975)/.50),lean:smooth((y-.08)/1.18)});
+          verts.push({x,y,z,paint,extra,kind,v,head:kind==='tongue'?1:smooth((y-.975)/.50),lean:smooth((y-.08)/1.18)});
+          if(kind==='paw'&&extra===1){
+            const point=verts[verts.length-1];
+            point.ring=this.paw[j];point.sn=sin(a);point.cs=cos(a);
+          }
           if(j<n){
             const k=first+j*m+i,l=first+j*m+(i+1)%m;
             indices.push(k,l,k+m,l,l+m,k+m);
@@ -100,7 +159,7 @@ SOFTWARE.
           return [x,y,z,tone];
         });
         // Front paws broaden at the ground and disappear into the chest.
-        loft(coarse?16:28,18,'paw',(s,c,t)=>{
+        loft(coarse?16:28,pawRings,'paw',(s,c,t)=>{
           const a=(t-.5)*PI,r=Math.pow(Math.max(0,cos(a)),.72);
           const w=.186+.036*Math.exp(-((t-.27)**2)/.032);
           return [side*(.256+.032*t)+s*r*w,.39+.383*sin(a),.548+.085*cos(1.15*PI*t)-t*.062+c*.184*r,1+1.4*smooth((.74-t)/.47),side];
@@ -119,6 +178,7 @@ SOFTWARE.
             .641-.119*t,.0113*(1-.65*t)];
         },-1,6);
       }
+      oval('tongue',0,1.355,.85,.058,.087,.031,-2,0,16,9);
       oval('nose',0,1.453,.833,.042,.029,.027,-1,0,14,7);
       const tail=[[.38,.365,-.47,.104],[.67,.186,-.407,.116],[.964,.164,-.333,.113],
         [1.247,.284,-.306,.109],[1.372,.539,-.29,.108],[1.322,.761,-.263,.109],
@@ -135,16 +195,27 @@ SOFTWARE.
       const breath=.012*sin(t*2.12);
       const flick=sin(t*14.6)*max(0,sin(t*1.35)-.84)*.47;
       const data=this.data,verts=this.verts;
+      const raised=p.groom||0,reachUp=smooth(raised/.57);
+      if(raised)liftPaw(p,this.paw);
       const kx=.186*sin(2.11*t)+tail,ky=.12*sin(1.8*t+.62),kz=.274*cos(t*1.84);
       for(let i=0;i<verts.length;i++){
         const v=verts[i],j=i*5;
         let {x,y,z,kind,head,extra}=v;
         if(kind==='farEar'||kind==='nearEar'){
           const a=v.v*(kind==='farEar'?-1:1);
+          if(raised&&kind==='nearEar'){
+            const fold=raised*p.wash*(1-p.stroke)*v.v;
+            x-=.047*fold;y-=.09*fold;z-=.085*fold;
+          }
           x+=a*(flick+.032*reach+.048*squat);y-=abs(a*flick)*.75;z+=a*.63*flick;
+        }else if(kind==='tongue'){
+          const lick=p.lick||0;
+          y=1.401+(y-1.44)*lick;
+          z-=.164*(1-smooth(lick*4));
         }else if(kind==='eye'||kind==='spark'){
           const closure=blink*(kind==='spark'?1:.79);
-          y=1.538+(y-1.538)*(1-closure)+blink*(.004-(x-extra*.237)**2*2.35);
+          y=1.538+(y-1.538)*(1-closure)+blink*(.011-(x-extra*.237)**2*6.38);
+          if(kind==='eye')x+=(x-extra*.237)*.17*blink;
           if(kind==='spark'){x=mix(x,extra*.237,blink);z-=blink*.068;}
           z-=.44*(x-extra*.237)*extra;
         }else if(kind==='tail'){
@@ -161,6 +232,12 @@ SOFTWARE.
           }
           y+=lift*.073;
           x*=1+.14*weight;
+          if(raised&&extra>0){
+            const {ring:a,sn,cs}=v;
+            x=mix(x,a[0]+sn*a[3],reachUp);
+            y=mix(y,a[1]+sn*a[4]+cs*a[6],reachUp);
+            z=mix(z,a[2]+sn*a[5]+cs*a[7],reachUp);
+          }
         }
         if(kind==='body'){
           x*=1+(weight*.239+squat*.083+breath)*(1-head);
@@ -226,7 +303,8 @@ SOFTWARE.
     varying vec3 v;
     void main(){
       float coat=smoothstep(-.009,.009,v.x);
-      gl_FragColor=vec4(v.y,v.z+.063*max(0.,v.x-1.),coat,1.);
+      float depth=v.x< -1.5 ? 1. : min(.965,v.z+.063*max(0.,v.x-1.));
+      gl_FragColor=vec4(v.y,depth,coat,1.);
     }
   `;
 
@@ -236,7 +314,7 @@ SOFTWARE.
     precision highp float;
     varying vec2 uv;
     uniform sampler2D relief;
-    uniform float stepSize,phase;
+    uniform float stepSize,phase,small;
     float hash(vec2 p){return fract(sin(dot(p,vec2(12.23,31.17)))*8756.127);}
     float stipple(vec2 p,float shade) {
       vec2 q=mat2(.782,.623,-.623,.782)*p;
@@ -256,7 +334,7 @@ SOFTWARE.
                        sin(w.x*.78-w.y*.43-a)+.46*cos(w.x*2.68+a));
       vec2 p=uv+.00172*groove;
       vec4 s=texture2D(relief,p);
-      float line=.00432+.00072*cos(w.y*.496+w.x*.849+a);
+      float line=.00432+.00228*small+.00072*cos(w.y*.496+w.x*.849+a);
       vec2 u=vec2(line,0.),v=u.yx;
       vec2 n=crossed(p,v,s.g),e=crossed(p,u,s.g);
       vec2 south=crossed(p,-v,s.g),west=crossed(p,-u,s.g);
@@ -268,10 +346,10 @@ SOFTWARE.
       // Depth discontinuities draw short contact creases where the paws overlap.
       float border=(1.-smoothstep(.04,.94,inner))*s.a;
       border=max(border,(1.-s.a)*alpha);
-      float crease=smoothstep(.032,.063,z)*s.a;
+      float crease=smoothstep(.032+small*.009,.063+small*.014,z)*s.a;
       float tone=1.-s.r;
       float grain=hash(floor(uv/stepSize));
-      float d=clamp((tone-.24)*.56,0.,.35);
+      float d=clamp((tone-.24)*(.56-.36*small),0.,.35);
       float dotInk=stipple(w+.065*groove,d);
       float hatch=1.-smoothstep(.08,.22,abs(fract((w.x+w.y)*.89+.053*groove.y)-.5));
       float fur=1.-.10*tone-.059*smoothstep(.47,.76,tone)-.61*dotInk;
@@ -282,6 +360,7 @@ SOFTWARE.
       k=mix(k,.065,(1.-s.a)*.96);
       vec3 col=vec3(clamp(k+(grain-.5)*.022,.067,1.));
       if(k>.98)col=vec3(1.);
+      if(s.g>.985)col=vec3(.88,.226,.174);
       gl_FragColor=vec4(col*alpha,alpha);
     }`;
   class Print {
@@ -329,10 +408,11 @@ SOFTWARE.
       gl.uniform1f(gl.getUniformLocation(this.screen,'stepSize'),1/n);
       gl.uniform1i(gl.getUniformLocation(this.screen,'relief'),0);
       this.phase=gl.getUniformLocation(this.screen,'phase');
+      this.small=gl.getUniformLocation(this.screen,'small');
       gl.viewport(0,0,n,n);
       gl.clearColor(0,0,0,0);
     }
-    draw(model,frame){
+    draw(model,frame,small){
       const gl=this.gl;
       gl.useProgram(this.base);
       gl.enable(gl.DEPTH_TEST);
@@ -346,7 +426,7 @@ SOFTWARE.
       gl.disableVertexAttribArray(this.vertex);gl.disableVertexAttribArray(this.tone);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.disable(gl.DEPTH_TEST);gl.useProgram(this.screen);
-      gl.uniform1f(this.phase,frame);
+      gl.uniform1f(this.phase,frame);gl.uniform1f(this.small,small?1:0);
       gl.bindBuffer(gl.ARRAY_BUFFER,this.screenMesh);
       gl.enableVertexAttribArray(this.corner);gl.vertexAttribPointer(this.corner,2,gl.FLOAT,false,0,0);
       gl.drawArrays(gl.TRIANGLES,0,3);
@@ -369,7 +449,7 @@ SOFTWARE.
         this.dots[j]=(u*u+v*v)*2.8;
       }
     }
-    draw(rig,frame){
+    draw(rig,frame,small){
       const {n,depth,value,dots}=this,out=this.image.data;
       const {data:p,indices:idx}=rig;
       this.raw.fill(-3);depth.fill(-3);out.fill(0);
@@ -395,14 +475,18 @@ SOFTWARE.
           const paint=w*p[a+3]+u*p[b+3]+v*p[c+3];
           depth[j]+=max(0,paint-1)*.252;
           const shade=w*p[a+4]+u*p[b+4]+v*p[c+4];
-          value[j]=paint<=0?18+shade*12:shade>.86?255:224+31*shade-(dots[j]<(1-shade)*.27?130:0);
+          value[j]=paint< -1.5?201:paint<=0?18+shade*12:shade>.86?255:224+31*shade-(dots[j]<(1-shade)*.27?130:0);
         }
       }
-      const r=Math.max(1,Math.round(n*.0048)),k=r*n;
+      const r=Math.max(1,Math.round(n*(small?.007:.0048))),k=r*n;
       for(let j=k+r;j<n*n-k-r;j++){
         const z=depth[j];
         const d=min(depth[j-r],depth[j+r],depth[j-k],depth[j+k]);
         if(z===-3&&max(depth[j-r],depth[j+r],depth[j-k],depth[j+k])===-3)continue;
+        if(z!==-3&&value[j]===201){
+          out[4*j]=224;out[4*j+1]=58;out[4*j+2]=44;out[4*j+3]=255;
+          continue;
+        }
         const s=z===-3||z-d>.195?17:value[j];
         out[4*j]=out[4*j+1]=out[4*j+2]=s;out[4*j+3]=255;
       }
@@ -429,11 +513,12 @@ SOFTWARE.
     draw(c,x,y,height,pose){
       const frame=Math.floor(pose.time*6)%3;
       if(this.gpu||this.last==null||Math.abs(pose.time-this.last)>1/16||pose.force){
-        this.model.pose(pose);this.artist.draw(this.model,frame);this.last=pose.time;
+        this.model.pose(pose);this.artist.draw(this.model,frame,pose.small);this.last=pose.time;
       }
       const units=height/2.355,side=units*2/.554;
       c.drawImage(this.canvas,x-side*.5,y-side*.5-1.162*units,side,side);
     }
   }
+  M.groom=groom;
   M.Mascot=Mascot;
 })(window.Muchi);
