@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#f0eadd">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Muchineko">
+  <meta name="description" content="A little rooftop run. Eat snacks, jump the gaps and get home.">
+  <title>Muchineko</title>
+  <script>
+    if (/^https?:$/.test(location.protocol) && !/MuchinekoApp/.test(navigator.userAgent)) {
+      const manifest = document.createElement('link');
+      manifest.rel = 'manifest';
+      manifest.href = 'manifest.webmanifest';
+      document.head.appendChild(manifest);
+    }
+  </script>
+  <link rel="icon" sizes="192x192" href="icons/192.png">
+  <link rel="apple-touch-icon" href="icons/180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game" aria-label="Muchineko, a rooftop runner">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <canvas id="scene" role="img" aria-label="A black and white cat jumping over the rooftops"></canvas>
+    <div id="scrim" hidden></div>
+    <canvas id="glass" aria-hidden="true"></canvas>
+    <div id="meters" aria-hidden="true">
+      <div id="weightLens" data-glass="gauge">
+        <div id="meterText"><span>Weight</span><span class="kana" lang="ja">体重</span><span id="weightReadout">42%</span></div>
+        <div id="slot"><div id="fill"></div></div>
+      </div>
+      <div id="scoreLens" data-glass="score">
+        <canvas id="snackGlyph" width="100" height="88"></canvas>
+        <span id="snackCount">18</span>
+      </div>
+    </div>
+    <div id="loading" aria-live="polite"><span lang="ja" aria-hidden="true">むちねこ</span><span id="loadingText">Muchineko</span></div>
+    <button class="tap" id="tap" aria-label="Start game. Tap to jump and hold to jump higher."></button>
+    <button id="pause" data-glass="button" class="icon" aria-label="Pause game"><svg viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></svg></button>
+    <div id="portraitBrand" aria-hidden="true" hidden><span lang="ja">むちねこ</span><span>Muchineko</span></div>
+    <div id="portraitTip" aria-hidden="true" hidden></div>
+    <div id="tip" data-glass="start" aria-hidden="true"></div>
+    <section id="foyer" aria-label="Muchineko main menu" hidden>
+      <h1 class="reader">Muchineko</h1>
+      <div id="titleSettings"></div>
+      <div id="station" aria-hidden="true" data-glass="gauge"></div>
+      <div id="mapStyle" class="mapStyle" role="group" aria-label="Level layout" data-glass="gauge" hidden></div>
+      <nav id="coursePicker" aria-label="Select a route" hidden></nav>
+      <nav id="guidePicker" aria-label="How to play" hidden>
+        <button>Jump</button><button>Snacks</button><button>Paths</button>
+      </nav>
+      <button id="begin" class="navBtn" data-glass="primary">
+        <span>Play</span><svg viewBox="0 0 32 24"><path d="M3 12h24M17 3l10 9-10 9"/></svg>
+      </button>
+      <button id="mapBtn" class="navBtn" data-glass="gauge" aria-label="Routes">
+        <svg viewBox="0 0 24 24" class="navMark"><path d="M6 17V8m0 5h7q5 0 5-5"/><circle cx="6" cy="19" r="2"/><circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/></svg>
+        <span>Routes</span><svg viewBox="0 0 24 24" class="navReturn"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>
+      </button>
+      <button id="loopBtn" class="navBtn" data-glass="gauge" aria-label="Play Endless">
+        <svg viewBox="0 0 24 24"><path d="M12 12c-2.8-3.6-4.3-5-6.3-5C.2 7 .2 17 5.7 17c2 0 3.6-1.4 6.3-5s4.3-5 6.3-5c5.5 0 5.5 10 0 10-2 0-3.5-1.4-6.3-5z"/></svg>
+        <span>Endless</span>
+      </button>
+      <button id="helpBtn" class="navBtn" data-glass="gauge" aria-label="How to play">
+        <svg class="navMark" viewBox="0 0 24 24"><path d="M7.4 8a4.6 4.6 0 0 1 9.2-.5c0 3.9-4.6 3.5-4.6 7M12 18.2v.35"/></svg>
+        <span>How to play</span><svg viewBox="0 0 24 24" class="navReturn"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>
+      </button>
+      <div id="guideText" aria-live="polite" hidden><b></b><span></span></div>
+    </section>
+    <button id="flightNote" data-glass="gauge" aria-label="View results and pause retry" hidden>
+      <span id="result"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></svg>
+    </button>
+    <section id="overlay" role="dialog" aria-modal="true" aria-labelledby="title" hidden>
+      <div id="panel" data-glass="panel">
+        <div class="topline">
+          <span class="wordmark"><span lang="ja" aria-hidden="true">むちねこ</span> Muchineko</span>
+          <div id="preferences" class="settings">
+            <button class="icon" id="home" data-glass="subtle" aria-label="Return to title"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 9v11h5v-6h4v6h5V9" stroke="currentColor" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7"/></svg></button>
+            <button class="icon" id="sound" data-glass="subtle" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6L7 10H3z"/><g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"><path id="waves" d="M15.4 8.8a4.8 4.8 0 0 1 0 6.4M18 6.3a8.3 8.3 0 0 1 0 11.4"/><path id="muted" d="M16 10l5 5m0-5-5 5"/></g></svg></button>
+            <button class="icon" id="full" data-glass="subtle" hidden aria-label="Full screen"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+          </div>
+        </div>
+        <div id="leaves">
+        <div id="summary">
+          <div class="headline">
+            <canvas id="sitting" width="204" height="204" aria-hidden="true"></canvas>
+            <div><div id="stageName" class="micro"></div><h1 id="title"></h1></div>
+          </div>
+          <div id="stats"></div>
+          <p id="message"></p>
+          <div class="actions">
+            <button class="primary" data-glass="primary" id="go">Resume</button>
+            <button class="secondary" data-glass="secondary" id="retry">Retry</button>
+            <button class="secondary" data-glass="secondary" id="routes">Routes</button>
+          </div>
+        </div>
+        <div id="selection" hidden>
+          <div id="routeHeader"><h2 id="routeTitle">Routes</h2>
+            <div id="pausedStyle" class="mapStyle" role="group" aria-label="Level layout" data-glass="gauge"></div>
+          </div>
+          <div id="routeList"></div>
+          <button id="back" class="secondary" data-glass="secondary">Back</button>
+        </div>
+        </div>
+      </div>
+    </section>
+    <div class="reader" aria-live="polite" id="status"></div>
+  </main>
+  <script src="game.js"></script>
+  <script src="palette.js"></script>
+  <script src="ink.js"></script>
+  <script src="treats.js"></script>
+  <script src="frames.js"></script>
+  <script src="sprites.js"></script>
+  <script src="sun.js"></script>
+  <script src="sky.js"></script>
+  <script src="atmosphere.js"></script>
+  <script src="poles.js"></script>
+  <script src="lines.js"></script>
+  <script src="city.js"></script>
+  <script src="flair.js"></script>
+  <script src="glass.js"></script>
+  <script src="mascot.js"></script>
+  <script src="water.js"></script>
+  <script src="town.js"></script>
+  <script src="scene.js"></script>
+  <script src="foyer.js"></script>
+  <script src="passage.js"></script>
+  <script src="mix.js"></script>
+  <script src="sound.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.webp binary
+*.mp3 binary
+*.zip binary
+*.jpg binary
+*.jpeg binary
+web/fonts/*-OFL.txt -text -whitespace

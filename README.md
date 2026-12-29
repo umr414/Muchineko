@@ -1,0 +1,94 @@
+# Muchineko　むちねこ
+
+Run home across the city as a black-and-white cat. Eat along the way, but leave yourself enough spring for the next gap.
+
+**[Play Muchineko](https://umr414.github.io/Muchineko/)** · [Download the web build](https://github.com/umr414/Muchineko/releases/latest) · [Art, sound and shader notes](docs/art-direction.md)
+
+![Muchineko at the station](docs/opening.png)
+
+## Play the web preview
+
+[Open the game in your browser](https://umr414.github.io/Muchineko/) and turn your phone sideways. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
+
+For a standalone copy, download `Muchineko.html` from [Releases](https://github.com/umr414/Muchineko/releases/latest) and open it in a browser. To host it yourself, extract `Muchineko-Web.zip` and serve the extracted folder over HTTPS or localhost. Both downloads include all the game art, audio and fonts.
+
+**Play** takes you to the selected course. **Routes** lets you pick a layout, then a course. **Endless** starts an infinite run with the current layout. The **?** opens a practice area. Try a quick tap, then hold the next jump. Each run starts on a flat stretch with over five seconds before the first gap.
+
+| Action | Touch or mouse | Keyboard |
+| --- | --- | --- |
+| Start | Play | Space or Enter |
+| Jump higher | Hold a tap or click | Hold Space, W or ↑ |
+| Slide on the ground or dive in the air | Swipe or drag down | S or ↓ |
+| Select a course | Routes, then a row and Play | R, arrows, Enter |
+| Change layout | Layered or Linear in Routes | L on the Routes screen |
+| Practice a jump | ? then tap the sky | H, then Space |
+| Endless | Endless | E on the title |
+| Pause or go back | Pause or back arrow | P or Escape |
+| Retry from the same seed | Retry on the pause screen | R during a run |
+| Mute or restore all audio | Speaker on the title or pause screen | Focus the speaker, then Enter |
+
+Only the duration of a hold affects jump height. No force sensor is used. The game supports portrait and landscape. Landscape gives the widest view of upcoming gaps.
+
+## Test from a phone on Wi-Fi
+
+Connect the phone and the computer to the same trusted private Wi-Fi. For a fresh copy, run `npm run bundle` on the computer. Then run `npm run wifi` in the project directory. Open the printed address in Chrome on the phone. If the computer has more than one network adapter, pass the active Wi-Fi IPv4 address with `npm run wifi -- 192.168.1.20`. Use the computer’s current address, which can change when it reconnects.
+
+This preview binds to that adapter on TCP port 4175. Other devices on the same subnet can load the game while the server runs. Only the self-contained HTML is served. Keep the computer awake. Use Ctrl+C in the serving terminal to stop the preview. The default desktop preview stays on loopback.
+
+If the address works on the computer but the phone times out, check for guest Wi-Fi isolation or a Windows Firewall block. A firewall exception, if needed, should be limited to the serving app, private profile, Wi-Fi interface, local subnet and TCP port 4175. [Microsoft’s Windows Firewall guide](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules) covers application blocks and rule precedence.
+
+## Two layouts
+
+- **Layered** generates five simultaneous paths from the utility wires to the street. Higher paths have tighter gaps. Missing one can land you on a platform much farther down. The lower paths have longer platforms with more hazards. Jump near the red chevrons, then jump again from the raised step to climb. Slide under signs or through cones, drums and crates. Jump over other barriers. A collision costs up to three snacks.
+- **Linear** keeps the original full-height buildings. The route rises and dips, sometimes splitting into two paths before they meet on a common rooftop.
+
+| Layered | Linear |
+| --- | --- |
+| ![Crossing the utility poles](docs/upper-route.png) | ![Old rooftop and awning](docs/linear.png) |
+| ![Street level](docs/lower-route.png) | ![Landing on the original roofs](docs/linear-late.png) |
+
+Each layout offers Morning walk, Above the wires, Home by dusk and Endless. Finite courses rank successful finishes by snacks. Endless ranks runs by distance. Best results are saved locally for each layout and course, together with the layout preference and sound setting.
+
+## Snacks and weight
+
+| Food | Score |
+| --- | --- |
+| Kibble, fish, paw biscuit | 1 |
+| Rice ball, dango, nigiri | 2 |
+| Milk | 3 |
+| Tin, bento | 5 |
+
+Eating makes the cat rounder. Weight shortens jumps, accelerates falls and adds force to landings. Running on solid ground helps shed weight. **Endless** decides food placement when it first approaches the visible area. At 45% weight a new treat has half its normal chance to appear. At 90% and above no new treats appear. Anything already on screen stays in place.
+
+After a fall the camera flies up to the sun and automatically returns to the same course. Tap the score or press P at the top to pause the retry and view the results. From the pause screen, Routes lets you start a different run.
+
+| Routes | Pause |
+| --- | --- |
+| ![Route selection](docs/routes.png) | ![Glass controls](docs/glass.png) |
+
+## Audio
+
+Audio starts on the first interaction. **Last Light** is an original instrumental lo-fi loop. Independent city ambience grows softer above the wires and stronger near the road. Both loops keep their position while the camera travels and while you pause. The speaker controls the whole mix. Muting or leaving the page fades the master level before suspending audio.
+
+## Development
+
+Use Node 20.12 or newer. Run `npm install` once. For browser tests, install Playwright Chromium or set `CHROME_CHANNEL` to `msedge` or `chrome` if available.
+
+| Command | Result |
+| --- | --- |
+| `npm start` | Serve the [local game](http://127.0.0.1:4173/). Set `PORT` to use another port. |
+| `npm test` | Check the 120 Hz simulation, procedural layouts, controls, collision and Endless. |
+| `npm run bundle` | Rebuild the web cache, offline HTML and web ZIP. |
+| `npm run wifi` | Start the single-file preview on one private IPv4 interface. |
+| `npm run test:wifi` | Check which clients, files and request methods the Wi-Fi preview allows. |
+| `npm run test:web` | Check the current bundle, glass optics, audio, responsive UI, touch, keyboard, camera, retries and offline play. |
+| `npm run test:finish` | Play both layouts through the browser, compare scores and advance to the next course. Append `-- --offline` to test the single HTML file without a server. |
+| `npm run test:audio` | Check foreground loudness, all nine treats, landing impact, simultaneous effects and mute. Set `VERBOSE=1` for individual levels. |
+| `npm run assets` | Rebuild the WebP art and sprite coordinates from the eight source PNGs. |
+| `npm run icons` | Render the app icons from the seated cat. |
+
+Use [Morning walk, seed 42](http://127.0.0.1:4173/?route=0&seed=42&layout=layered) to repeat a route. The URL accepts `route` from 0 to 3, `seed` from 0 to 4294967295 and `layout=layered` or `layout=linear`. The generator uses separate random streams for architecture and food. In Endless the simulation removes old blocks behind the viewport.
+
+The sky, lake and controls use WebGL 2 with Canvas fallbacks. The 3D cat uses WebGL or a software rasterizer. Try `?lite=1&softcat=1` to test the fallback path. Reduced motion skips long camera travel. Space Grotesk and Zen Maru Gothic licenses are included in [web/fonts](web/fonts).
+
+The current release is a web playtest. The repository includes the Android and iOS projects for development. The Android wrapper uses JDK 17, platform 36 and Build Tools 36.0.0. Signing credentials stay outside the project and distributions.

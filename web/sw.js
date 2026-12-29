@@ -1,0 +1,76 @@
+// The packaging script refreshes this revision whenever a game file changes.
+const REVISION = 'cb1386ae2a610e7c';
+const PREFIX = 'muchineko-' + self.registration.scope + '-';
+const CACHE = PREFIX + REVISION;
+const FILES = [
+  "art/apartments.webp",
+  "art/clouds.webp",
+  "art/neko-heavy.webp",
+  "art/neko-light.webp",
+  "art/neko-rest.webp",
+  "art/neko-round.webp",
+  "art/shops.webp",
+  "art/skyline.webp",
+  "atmosphere.js",
+  "audio/Distant-City.mp3",
+  "audio/Last-Light.mp3",
+  "city.js",
+  "flair.js",
+  "fonts/SpaceGrotesk-OFL.txt",
+  "fonts/SpaceGrotesk.woff2",
+  "fonts/ZenMaru-OFL.txt",
+  "fonts/ZenMaru.woff2",
+  "foyer.js",
+  "frames.js",
+  "game.js",
+  "glass.js",
+  "icons/180.png",
+  "icons/192.png",
+  "icons/512.png",
+  "icons/maskable.png",
+  "index.html",
+  "ink.js",
+  "lines.js",
+  "main.js",
+  "manifest.webmanifest",
+  "mascot.js",
+  "mix.js",
+  "palette.js",
+  "passage.js",
+  "poles.js",
+  "scene.js",
+  "sky.js",
+  "sound.js",
+  "sprites.js",
+  "style.css",
+  "sun.js",
+  "town.js",
+  "treats.js",
+  "water.js"
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(path =>
+    new Request(new URL(path,self.registration.scope), {cache: 'reload'})
+  ))));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  const url = new URL(request.url);
+  const file = url.pathname.slice(new URL(self.registration.scope).pathname.length) || 'index.html';
+  if (!FILES.includes(file)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    return (await cache.match(new URL(file,self.registration.scope))) || fetch(request);
+  })());
+});
