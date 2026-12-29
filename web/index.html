@@ -38,7 +38,14 @@
         <span id="snackCount">18</span>
       </div>
     </div>
-    <div id="loading" aria-live="polite"><span lang="ja" aria-hidden="true">むちねこ</span><span id="loadingText">Muchineko</span></div>
+    <div id="loading">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="49"></circle>
+        <circle id="loadingArc" cx="50" cy="50" r="49" pathLength="1"></circle>
+      </svg>
+      <span id="loadingText" role="status">Loading city</span>
+      <button id="loadingBack" type="button">← Back</button>
+    </div>
     <button class="tap" id="tap" aria-label="Start game. Tap to jump and hold to jump higher."></button>
     <button id="pause" data-glass="button" class="icon" aria-label="Pause game"><svg viewBox="0 0 24 24"><path d="M6 4h3v16H6zM15 4h3v16h-3z"/></svg></button>
     <div id="portraitBrand" aria-hidden="true" hidden><span lang="ja">むちねこ</span><span>Muchineko</span></div>

@@ -1,15 +1,15 @@
 (async function (M) {
   'use strict';
-  try { await M.art.load(); }
-  catch (e) {
-    console.error(e);
-    const loading=document.getElementById('loading');
-    loading.classList.add('failed');
-    document.getElementById('loadingText').textContent='Tap to reload';
-    loading.onclick=()=>location.reload();
-    return;
-  }
   const $ = id => document.getElementById(id);
+  // The title, guide and route picker use the live 3D scene. Only the
+  // descent into the running game needs the eight painted textures.
+  const loading=$('loading');
+  let loadError=false;
+  const textures=M.art.load((finished,total)=>{
+    if(loadError)return;
+    $('loadingArc').style.strokeDashoffset=String(1-finished/total);
+    $('loadingText').textContent='Loading city  ·  '+finished+' / '+total;
+  });
   const store = 'muchineko.save.v2';
   const read = () => {
     try { return JSON.parse(localStorage.getItem(store)) || {}; }
@@ -67,6 +67,8 @@
   const effect=name=>{sfx.unlock();sfx.play(name);};
   const foyer=new M.Foyer(scene,{
     get best(){return prefs[prefs.layout];},effect,
+    get ready(){return loading.hidden;},
+    waiting(on){if(!loadError)loading.classList.toggle('waiting',on);},
     toggleLayout(){chooseLayout(prefs.layout==='linear'?'layered':'linear');},
     play(index){
       scene.t=foyer.t;
@@ -74,6 +76,7 @@
       arrive({index,seed:fixed});
     }
   });
+  $('loadingBack').onclick=()=>{effect('back');foyer.back();};
   function chooseLayout(mode){
     if(foyer.visible&&foyer.travel!==null||prefs.layout===mode)return;
     prefs.layout=mode;save();syncLayout(mode);
@@ -346,6 +349,7 @@
   window.addEventListener('resize',rescale);
   if(window.visualViewport)window.visualViewport.addEventListener('resize',rescale);
   function tick(now){
+    if(loadError)return;
     requestAnimationFrame(tick);
     if(document.hidden)return;
     const frame=last===null?0:M.clamp((now-last)/1000,0,.075);
@@ -379,12 +383,30 @@
   }
   soundLabel();
   foyer.open(Number.isInteger(course)&&M.courses[course]?course:0);
-  $('loading').hidden=true;
+  loading.classList.add('preparing');
   if(document.fonts){
     Promise.all([document.fonts.load('500 14px Zen','むちねこ'),document.fonts.load('500 14px Space'),document.fonts.load('400 16px Space')])
       .then(()=>{scene.glass.invalidate();if(menu)leaves.layout();redraw();}).catch(()=>{});
   }
   requestAnimationFrame(tick);
+  try {
+    await textures;
+    loading.hidden=true;
+  } catch(error) {
+    loadError=true;
+    console.error(error);
+    loading.className='failed';
+    $('loadingText').textContent='Tap to reload';
+    loading.onclick=()=>location.reload();
+    loading.setAttribute('role','button');
+    loading.tabIndex=0;
+    loading.focus({preventScroll:true});
+    loading.onkeydown=event=>{
+      event.stopPropagation();
+      if(['Space','Enter'].includes(event.code))location.reload();
+    };
+    return;
+  }
   if (!native && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
   }

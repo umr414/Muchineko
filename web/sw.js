@@ -1,5 +1,5 @@
 // The packaging script refreshes this revision whenever a game file changes.
-const REVISION = 'cb1386ae2a610e7c';
+const REVISION = '375fcade4af8d5f3';
 const PREFIX = 'muchineko-' + self.registration.scope + '-';
 const CACHE = PREFIX + REVISION;
 const FILES = [
@@ -50,8 +50,11 @@ const FILES = [
 ];
 
 self.addEventListener('install', event => {
+  // A first install may reuse the files the open tab just downloaded.
+  // For updates, revalidate against the server before switching revisions.
+  const policy=self.registration.active?'no-cache':'default';
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(path =>
-    new Request(new URL(path,self.registration.scope), {cache: 'reload'})
+    new Request(new URL(path,self.registration.scope), {cache: policy})
   ))));
 });
 

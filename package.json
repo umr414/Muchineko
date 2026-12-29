@@ -13,6 +13,7 @@
     "test:finish": "node tests/finish.cjs",
     "test:wifi": "node --test tests/phone.test.cjs",
     "test:browser": "node tests/browser.cjs",
+    "test:startup": "node tests/startup.cjs",
     "test:audio": "node tests/audio.cjs",
     "test:glass": "node tests/glass.cjs",
     "assets": "node tools/assets.cjs",

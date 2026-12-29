@@ -8,6 +8,8 @@ Run home across the city as a black-and-white cat. Eat along the way, but leave 
 
 ## Play the web preview
 
+On this branch, you can open Routes and the practice guide while the city loads. If you tap Play early, the camera rises to the sun. The ring tracks completed artwork files. Tap Back to return to the menu, or wait for the camera to descend and start the run.
+
 [Open the game in your browser](https://umr414.github.io/Muchineko/) and turn your phone sideways. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
 
 For a standalone copy, download `Muchineko.html` from [Releases](https://github.com/umr414/Muchineko/releases/latest) and open it in a browser. To host it yourself, extract `Muchineko-Web.zip` and serve the extracted folder over HTTPS or localhost. Both downloads include all the game art, audio and fonts.
@@ -81,6 +83,7 @@ Use Node 20.12 or newer. Run `npm install` once. For browser tests, install Play
 | `npm run bundle` | Rebuild the web cache, offline HTML and web ZIP. |
 | `npm run wifi` | Start the single-file preview on one private IPv4 interface. |
 | `npm run test:wifi` | Check which clients, files and request methods the Wi-Fi preview allows. |
+| `npm run test:startup` | Hold back one texture and test early Play, cancellation, retry and reduced motion. |
 | `npm run test:web` | Check the current bundle, glass optics, audio, responsive UI, touch, keyboard, camera, retries and offline play. |
 | `npm run test:finish` | Play both layouts through the browser, compare scores and advance to the next course. Append `-- --offline` to test the single HTML file without a server. |
 | `npm run test:audio` | Check foreground loudness, all nine treats, landing impact, simultaneous effects and mute. Set `VERBOSE=1` for individual levels. |

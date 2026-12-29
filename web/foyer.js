@@ -344,10 +344,10 @@
       this.chosenIndex=index;this.travel=0;this.actions.effect('takeoff');
       this.sync();
       // No action waits on a CSS transition callback. Input remains reversible.
-      if(reduced.matches)this.actions.play(index);
+      if(reduced.matches&&this.actions.ready)this.actions.play(index);
     }
     back(){
-      if(this.travel!==null){this.returning=true;return true;}
+      if(this.travel!==null){this.actions.waiting(false);this.returning=true;return true;}
       if(this.page===0)return false;
       this.navigate(0);return true;
     }
@@ -386,9 +386,27 @@
         this.travel+=(this.returning?-dt:dt)/1.26;
         if(this.returning){
           if(this.travel<=0||still){this.returning=false;this.travel=null;this.sync();}
-        }else if(this.travel>=1||still){this.actions.play(this.chosenIndex);return;}
+        }else if(this.travel>=1||still){
+          if(this.actions.ready){this.actions.play(this.chosenIndex);return;}
+          // A very early Play tap rides the same camera to the sun, with
+          // a reversible pause at the apex. No game time elapses here.
+          this.actions.waiting(true);
+          this.travel=1;
+        }
       }
       const enter=this.intro,exit=this.travel==null?0:ease(this.travel);
+      // At the apex the opaque sky covers the entire waterfront.
+      // Draw the live clouds alone until the last image is in memory.
+      if(exit===1&&!this.returning&&!this.dirty&&this.atApex){
+        if(!still){
+          const c=this.scene.c;
+          c.save();c.setTransform(this.scene.sx,0,0,this.scene.sy,0,0);
+          M.zenith(c,this.w,this.h,t,1);
+          c.restore();
+        }
+        return;
+      }
+      this.atApex=exit===1;
       const [home,route,guide]=this.sections.tick(dt),menu=route+guide;
       const stages=this.stages.tick(dt),chosen=stages[1]+2*stages[2]+3*stages[3];
       const topic=this.topics.tick(dt);

@@ -12,10 +12,17 @@
     });
     textures[name]=img;
   }
-  async function load() {
+  async function load(onProgress) {
     const files=['neko-round','neko-light','neko-heavy','neko-rest','skyline','apartments','shops','clouds'];
     // Two decoders at a time keeps peak memory down on lower-end devices.
-    async function next() {while(files.length) await loadOne(files.shift());}
+    const count=files.length;
+    let complete=0;
+    async function next() {
+      while(files.length){
+        await loadOne(files.shift());
+        onProgress?.(++complete,count);
+      }
+    }
     await Promise.all([next(),next()]);
   }
   const widths=[.272,.291,.293];
