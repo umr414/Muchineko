@@ -1,7 +1,7 @@
 {
   "name": "muchineko",
   "private": true,
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "A black-and-white cat on the rooftops.",
   "engines": {"node": ">=20.12"},
   "scripts": {

@@ -172,9 +172,9 @@ h2{font-size:28px;margin:13px 0 9px}
 #game.entering .tap{cursor:default}
 #loading{background:var(--paper)}
 #loading:not(.failed):not(.waiting) #loadingText{position:absolute;clip-path:inset(50%)}
-#loading:not(.waiting) :is(svg,button),#loading.preparing:before{display:none}
+#loading:not(.waiting) svg,#loading:not(.waiting) button,#loading.preparing:before{display:none}
 #loading.preparing{background:transparent;pointer-events:none}
-#loading.waiting svg{position:absolute;width:min(54vw,53.2vh);aspect-ratio:1;fill:none;stroke:#1112;stroke-width:.45;transform:rotate(-90deg);animation:revealCity .24s ease-out}
+#loading.waiting svg{position:absolute;width:min(54vw,53.2vh);height:min(54vw,53.2vh);fill:none;stroke:#1112;stroke-width:.45;transform:rotate(-90deg);animation:revealCity .24s ease-out}
 #loadingArc{stroke:var(--ink);stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .4s cubic-bezier(.2,.85,.22,1)}
 #loading.waiting #loadingText{position:absolute;top:calc(50% + min(27vw,26.6vh) + 12px);font-size:clamp(10px,2vmin,14px);letter-spacing:.17em;border:0}
 #loadingBack{position:absolute;pointer-events:auto;top:var(--head);left:var(--left);min-height:44px;min-width:74px;font-size:max(14px,var(--unit));letter-spacing:-.025em;border-radius:99px}
@@ -200,7 +200,7 @@ h2{font-size:28px;margin:13px 0 9px}
 .mapStyle button{display:flex;align-items:center;justify-content:center;gap:.4em;letter-spacing:inherit;width:50%;font-weight:505;line-height:1;border-radius:99px;transition:color .33s}
 .mapStyle button[aria-pressed=true]{color:var(--paper)}
 .mapStyle button{position:relative}
-.mapStyle button:after{content:'';position:absolute;inset:-5px 0}
+.mapStyle button:after{content:'';position:absolute;top:-5px;bottom:-5px;left:0;right:0}
 .mapStyle svg{width:1.22em;height:1.1em;stroke-width:1.7;stroke-linecap:round;fill:none;stroke:currentColor;pointer-events:none}
 #mapStyle{position:absolute;top:0;left:0;transform-origin:0 0}
 #routeHeader{display:flex;align-items:center;justify-content:space-between;margin:9px 0 6px}
@@ -216,7 +216,7 @@ h2{font-size:28px;margin:13px 0 9px}
  #selection #back{min-height:35px}#routeList{margin-bottom:5px}
 }
 /* Sound and ambience share the same glass treatment as the route selector. */
-#mixOverlay{position:absolute;inset:0;z-index:6;display:flex;justify-content:center;align-items:center;
+#mixOverlay{position:absolute;top:0;bottom:0;left:0;right:0;z-index:6;display:flex;justify-content:center;align-items:center;
   padding:max(10px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #mixPanel{position:relative;width:min(408px,100%);max-height:100%;overflow:auto;scrollbar-width:none;
   border-radius:35px;padding:19px 27px 18px;overscroll-behavior:contain;transform-origin:78% 16%}

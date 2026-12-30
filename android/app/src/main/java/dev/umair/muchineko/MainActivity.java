@@ -83,7 +83,8 @@ public final class MainActivity extends Activity {
                 if (mime != null) {
                     try {
                         InputStream stream = getAssets().open(name);
-                        String encoding = mime.startsWith("font/") || mime.startsWith("image/") ? null : "UTF-8";
+                        String encoding = mime.startsWith("text/") || mime.startsWith("application/")
+                            ? "UTF-8" : null;
                         return new WebResourceResponse(mime, encoding, stream);
                     } catch (IOException ignored) { /* Missing assets are never fetched remotely. */ }
                 }
@@ -99,6 +100,7 @@ public final class MainActivity extends Activity {
         if (file.endsWith(".js")) return "application/javascript";
         if (file.endsWith(".png")) return "image/png";
         if (file.endsWith(".webp")) return "image/webp";
+        if (file.endsWith(".mp3")) return "audio/mpeg";
         if (file.endsWith(".woff2")) return "font/woff2";
         if (file.endsWith(".webmanifest")) return "application/manifest+json";
         if (file.endsWith(".txt")) return "text/plain";

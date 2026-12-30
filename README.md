@@ -2,15 +2,19 @@
 
 Run home across the city as a black-and-white cat. Eat along the way, but leave yourself enough spring for the next gap.
 
-**[Play Muchineko](https://umr414.github.io/Muchineko/play.html)** · [Download the web build](https://github.com/umr414/Muchineko/releases/latest) · [Art, sound and shader notes](docs/art-direction.md)
+**[Download the Android APK](https://github.com/umr414/Muchineko/releases/download/v1.6.0/Muchineko.apk)** · [Play in a browser](https://umr414.github.io/Muchineko/motion/play.html?build=1.6.0) · [All downloads](https://github.com/umr414/Muchineko/releases/latest) · [Art, sound and shader notes](docs/art-direction.md)
 
 ![Muchineko at the station](docs/opening.png)
 
-## Play the web preview
+## Play on Android
+
+Download [Muchineko.apk](https://github.com/umr414/Muchineko/releases/download/v1.6.0/Muchineko.apk) on your phone, open the file and choose **Install**. The game runs in landscape and includes its artwork, fonts, music and city ambience. You can play offline. Progress and sound settings are saved on the device, separately from the browser version.
+
+## Play in a browser
 
 You can open Routes and the practice guide while the city loads. If you tap Play early, the camera rises to the sun. The ring tracks completed artwork files. Tap Back to return to the menu, or wait for the camera to descend and start the run.
 
-[Open the game](https://umr414.github.io/Muchineko/play.html) and turn your phone sideways. This link checks for a fresh version, even if you have the previous one open. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
+[Open the game](https://umr414.github.io/Muchineko/motion/play.html?build=1.6.0) and turn your phone sideways. This link checks for a fresh version, even if you have the previous one open. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
 
 For a standalone copy, download `Muchineko.html` from [Releases](https://github.com/umr414/Muchineko/releases/latest) and open it in a browser. To host it yourself, extract `Muchineko-Web.zip` and serve the extracted folder over HTTPS or localhost. Both downloads include all the game art, audio and fonts.
 
@@ -88,6 +92,8 @@ Use Node 20.12 or newer. Run `npm install` once. For browser tests, install Play
 | `npm start` | Serve the [local game](http://127.0.0.1:4173/). Set `PORT` to use another port. |
 | `npm test` | Check the 120 Hz simulation, procedural layouts, controls, collision and Endless. |
 | `npm run bundle` | Rebuild the web cache, offline HTML and web ZIP. |
+| `npm run build` | Refresh the web bundle and create a signed, aligned APK at `dist/Muchineko.apk`. |
+| `npm run test:package` | Check that both the APK and web ZIP contain the current game assets. |
 | `npm run wifi` | Start the single-file preview on one private IPv4 interface. |
 | `npm run test:wifi` | Check which clients, files and request methods the Wi-Fi preview allows. |
 | `npm run test:startup` | Hold back one texture and test early Play, cancellation, retry and reduced motion. |
@@ -103,4 +109,4 @@ Use [Morning walk, seed 42](http://127.0.0.1:4173/?route=0&seed=42&layout=layere
 
 The sky, lake and controls use WebGL 2 with Canvas fallbacks. The 3D cat uses WebGL or a software rasterizer. Try `?lite=1&softcat=1` to test the fallback path. Reduced motion skips long camera travel. Space Grotesk and Zen Maru Gothic licenses are included in [web/fonts](web/fonts).
 
-The current release is a web playtest. The repository includes the Android and iOS projects for development. The Android wrapper uses JDK 17, platform 36 and Build Tools 36.0.0. Signing credentials stay outside the project and distributions.
+The Android build uses JDK 17, SDK Platform 36 and Build Tools 36.0.0. Set `JAVA_HOME` and `ANDROID_HOME` to your installations. On the first build, the script creates a local signing key outside the repository. Keep it private and reuse it for updates to your own builds.
