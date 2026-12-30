@@ -407,7 +407,7 @@
       sfx.mix.altitude(run.viewY);
       accumulator+=frame;
       while(accumulator+1e-10>=M.STEP){
-        run.step();accumulator-=M.STEP;
+        run.step();scene.fx.trace(run);accumulator-=M.STEP;
       }
     }
     redraw(frame);

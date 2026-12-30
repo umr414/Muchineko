@@ -148,7 +148,7 @@
       if (!this.backdrop) return;
       if (blocked) dt=0;
       if (!prefersReduced.matches || !ready) this.t+=dt;
-      this.fx.tick(dt);
+      this.fx.tick(dt,run);
       const target=ready?42:g.weight;
       this.displayed+= (target-this.displayed)*(1-Math.exp(-dt*17));
       if (Math.abs(this.displayed-target)<.25 || prefersReduced.matches) this.displayed=target;

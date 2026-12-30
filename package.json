@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node tools/serve.cjs",
     "wifi": "node tools/phone.cjs",
-    "test": "node --test tests/game.test.cjs tests/trail.test.cjs",
+    "test": "node --test tests/game.test.cjs tests/trail.test.cjs tests/flair.test.cjs",
     "test:motion": "node tests/motion.cjs",
     "test:settings": "node tests/settings.cjs",
     "test:package": "node tests/package.cjs",
