@@ -7,6 +7,8 @@
   // Match the three drawn forms even when two landings have the same force.
   // Keep a burst's scale fixed after emission when the cat changes form.
   const particleScale=[.65,.82,1];
+  // Center the backward-spreading plume under the paws as it opens.
+  const motionOffset=10;
   const starPath='M0 -1.3 Q.13 -.14 1.02 0 Q.12 .13 0 1.3 Q-.16 .13 -1.02 0 Q-.13 -.15 0 -1.3Z';
   function star(c,x,y,r,color,turn=0){
     if(r<.25)return;
@@ -101,7 +103,7 @@
     if(g.roof||g.vy<=195)return;
     const intensity=smooth((g.vy-195)/322);
     const scale=particleScale[g.form];
-    c.save();c.translate(g.playerX+6,g.y-25.5-5*g.form);
+    c.save();c.translate(g.playerX+motionOffset+6,g.y-25.5-5*g.form);
     c.rotate(Math.atan2(g.vy,g.speed));
     for(const side of [-1,1]){
       const t=(g.flight*4.7+(side<0?.52:0))%1;
@@ -143,7 +145,7 @@
       const p=this.marks[i],dx=g.speed/speed,dy=g.vy/speed;
       const wing=side*(10+21*rng()+g.form*4+(g.diving?6:0));
       const back=13+11*rng();
-      p.x=g.x+6-dx*back-dy*wing;
+      p.x=g.x+motionOffset+6-dx*back-dy*wing;
       p.y=g.y-23-g.form*5-dy*back+dx*wing;
       p.dx=dx;p.dy=dy;p.side=side;
       p.power=force;p.age=0;
@@ -185,7 +187,7 @@
   }
   function skid(c,g){
     const scale=particleScale[g.form];
-    c.save();c.translate(g.playerX-18,g.y);c.scale(scale,scale);
+    c.save();c.translate(g.playerX+motionOffset-18,g.y);c.scale(scale,scale);
     for(let i=0;i<7;i++){
       const u=(g.time*3.8+i/7)%1,r=1-u;
       const x=-u*69,y=-2.6-(i%3)*u*8;
@@ -204,7 +206,7 @@
     // The dust opens over the first 70 ms. Lead it by that much travel,
     // but keep late takeoffs pinned to the last solid point on the roof.
     const lead=min(18,g.speed*.07);
-    e.x=clamp(g.x+lead,surface.x+2,surface.right-2);
+    e.x=clamp(g.x+motionOffset+lead,surface.x+2,surface.right-2);
     e.y=surface.y;
     e.duration=jump?.564:.51+.26*power;
     e.birth=g.time;
@@ -421,8 +423,8 @@
           contact(e,g,f,roll);
           if(name==='land')this.shake(g.impact);
           break;
-        case 'paw':if(f%2)return;e.x-=5;e.duration=.167;break;
-        case 'slide':if(g.landing>.235)return;e.x-=2;e.duration=.254;break;
+        case 'paw':if(f%2)return;e.x+=motionOffset-5;e.duration=.167;break;
+        case 'slide':if(g.landing>.235)return;e.x+=motionOffset-2;e.duration=.254;break;
         case 'change':case 'won':
           // The game resolves a form change after the landing on the same tick.
           if(name==='change')for(const contact of this.events){

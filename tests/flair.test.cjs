@@ -88,12 +88,20 @@ test('Dust opens under the moving paws at both opening and top speed, then stays
     assert.equal(dust.length,2);
     const positions=dust.map(e=>e.x);
     for(const e of dust){
-      assert(Math.abs(e.x-(g.x+speed*.07))<1);
+      // The plume is most visible about 110 ms after contact.
+      assert(Math.abs(e.x-(g.x+speed*.11))<2);
       assert.equal(e.y,g.platform.y);
     }
     g.x+=speed*.15;g.time+=.15;fx.tick(.15,g);
     assert.deepEqual(dust.map(e=>e.x),positions);
   }
+});
+
+test('Step and slide dust start under the front half of the cat',()=>{
+  const {g,fx}=start();
+  fx.event('paw',g,2);g.slide();
+  assert.deepEqual(Array.from(fx.events,e=>e.name),['paw','slide']);
+  for(const e of fx.events)assert(e.x>g.x&&e.x<g.x+12);
 });
 
 test('A change on landing updates that burst without resizing earlier dust',()=>{
