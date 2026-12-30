@@ -46,7 +46,7 @@
     constructor() {
       this.el=$('scene');
       this.c=this.el.getContext('2d',{alpha:true});
-      this.backdrop=M.backdrop();
+      this.backdrop=null;
       this.glass=M.glass();
       snackIcon();
       this.city=new M.City();
@@ -59,12 +59,18 @@
       this.resize();
       this.paper=this.c.createPattern(grain(),'repeat');
     }
+    // The title can run before the city images decode. The GPU uploads
+    // these images once, so create it only after the scenery is ready.
+    prepareBackdrop(){
+      this.backdrop=M.backdrop();
+      this.backdrop.resize(this.el.width,this.el.height);
+    }
     resize() {
       const canvas=this.el, w=canvas.clientWidth, h=canvas.clientHeight;
       if (!w || !h) return;
       const dpr=Math.min(3,window.devicePixelRatio||1,Math.sqrt(3000000/(w*h)));
       canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
-      this.backdrop.resize(canvas.width,canvas.height);
+      this.backdrop?.resize(canvas.width,canvas.height);
       const ratio=w/h;
       const portrait=ratio<1.06;
       const worldWidth=ratio>620/274 ? ratio*274 : Math.min(620,Math.max(480,ratio*305+130));
@@ -139,7 +145,7 @@
       }
       const c=this.c, {left,top}=this.bounds;
       const ready=g.state==='ready';
-      if (!M.art.textures['neko-round']) return;
+      if (!this.backdrop) return;
       if (blocked) dt=0;
       if (!prefersReduced.matches || !ready) this.t+=dt;
       this.fx.tick(dt);

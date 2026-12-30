@@ -421,6 +421,7 @@
   requestAnimationFrame(tick);
   try {
     await textures;
+    scene.prepareBackdrop();
     loading.hidden=true;
   } catch(error) {
     loadError=true;
