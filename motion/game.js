@@ -707,6 +707,12 @@
       this.pressAt=this.time;this.launchAt=this.time+wait;
       this.preparing=true;this.held=true;
     }
+    swipeUp(){
+      // A flick commits this press to a full rise. If a hold already
+      // launched us, extend it without queuing a second jump.
+      if(this.preparing)this.press();
+      if(this.held)this.holdCredit=BUFFER+jumpSpeed(this.weight)/GRAVITY;
+    }
     aimSlide(){
       // A few pixels of downward travel are enough to wait for the rest of
       // a slow swipe. A stationary hold only waits four simulation ticks.
@@ -741,7 +747,7 @@
       this.vy=-this.launchV;this.apexY=this.y;this.airPose=0;
       this.roof=null;
       this.grace=this.buffer=this.landing=this.flight=0;
-      this.launched=true;this.cut=!this.held;
+      this.launched=true;this.cut=!this.held&&this.time>=this.releaseAt;
       this.onEvent('jump');
     }
     get deathY(){return this.linear?this.lastHeight+190:DEATH;}

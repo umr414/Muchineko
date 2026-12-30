@@ -342,9 +342,8 @@
       c.save();c.globalAlpha=.029*(1-exit);c.fillStyle=p.grain;c.fillRect(0,0,w,h);c.restore();
     }
     if(port){
+      // Let the water continue behind the portrait buttons.
       const wall=h*.827+exit*h;
-      fill(c,0,wall,w,h*.2,gradient(c,wall,wall+.13*h,[[0,P.tone(.9)],[1,F]]));
-      fill(c,0,wall,w,1.96,P.tone(.071));
       fill(c,roofX,roofY,w-roofX+1,6.7,K);
       fill(c,roofX+7,roofY+6.2,w-roofX,6,P.tone(.153));
       fill(c,roofX,roofY,w-roofX,1.24,P.tone(.586));

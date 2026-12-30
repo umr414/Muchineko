@@ -248,7 +248,7 @@ h2{font-size:28px;margin:13px 0 9px}
 @media(max-aspect-ratio:109/100){
   #game.entering #mixOverlay{align-items:flex-start;padding-top:max(var(--head),min(11vh,calc(48vh - 190px)))}
 }
-@media(max-width:435px),(max-height:360px){
+@media(max-width:435px),(max-height:398px){
   #mixPanel{padding:13px 19px 9px;border-radius:28px}
   #mixPanel header{gap:5px;margin-bottom:0;padding-bottom:9px}
   #mixPanel .icon{width:39px;height:39px}
@@ -257,4 +257,7 @@ h2{font-size:28px;margin:13px 0 9px}
 }
 @media(max-width:435px){#panel .wordmark [lang=ja]{display:none}#panel .wordmark{letter-spacing:.065em;font-size:10px}}
 @media(max-width:346px){#panel .settings .icon{width:36px;height:36px}}
-@media(max-height:294px){#mixPanel{padding-block:8px}#mixPanel header{padding-bottom:5px}.mixRow{padding-top:3px}}
+@media(max-height:335px){
+  #mixPanel{padding:8px 18px 6px}#mixPanel header{padding-bottom:5px}
+  .mixRow{padding-top:4px}.mixRow input{height:41px}
+}

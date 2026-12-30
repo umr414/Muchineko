@@ -1,11 +1,11 @@
-/* One pair of faders for the title, pause screen and results. The glass
+/* Shared settings for the title, pause screen and results. The glass
    renderer samples the same animated bounds as the browser's hit targets. */
 (function(M){
   'use strict';
   const $=id=>document.getElementById(id);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  class AudioSettings{
-    constructor(scene,foyer,fx,prefs,save){
+  class Settings{
+    constructor(scene,foyer,fx,prefs,save,reframe){
       this.root=$('mixOverlay');
       this.card=$('mixPanel');
       this.foyer=foyer;
@@ -53,6 +53,20 @@
           this.sample=setTimeout(()=>{if(this.open&&fx.enabled&&fx.levels.effects)fx.play('select');},45);
         };
       }
+      const scale=$('screenSize');
+      const renderSize=()=>{
+        scale.value=String(prefs.screenSize);
+        const value=scale.value+'%';
+        $('sizeValue').value=value;
+        scale.setAttribute('aria-valuetext',value);
+        scale.style.setProperty('--level',((scale.valueAsNumber-scale.min)*100/(scale.max-scale.min))+'%');
+      };
+      renderSize();
+      this.fields.push(scale);
+      scale.oninput=()=>{
+        prefs.screenSize=scale.valueAsNumber;
+        renderSize();save();reframe();
+      };
     }
     get active(){return this.open||this.u>0;}
     show(open){
@@ -109,5 +123,5 @@
       }
     }
   }
-  M.AudioSettings=AudioSettings;
+  M.Settings=Settings;
 })(window.Muchi);
