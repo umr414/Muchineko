@@ -4,6 +4,9 @@
   const P=M.palette,{line,ellipse,shape,pebble}=M.ink;
   const {clamp,smooth}=M,{cos,sin,PI,max,min}=Math;
   const ink=P.ink,ivory=P.paper,red=P.red;
+  // Match the three drawn forms even when two landings have the same force.
+  // Keep a burst's scale fixed after emission when the cat changes form.
+  const particleScale=[.65,.82,1];
   const starPath='M0 -1.3 Q.13 -.14 1.02 0 Q.12 .13 0 1.3 Q-.16 .13 -1.02 0 Q-.13 -.15 0 -1.3Z';
   function star(c,x,y,r,color,turn=0){
     if(r<.25)return;
@@ -97,18 +100,21 @@
   function descent(c,g){
     if(g.roof||g.vy<=195)return;
     const intensity=smooth((g.vy-195)/322);
-    c.save();c.translate(g.playerX-4,g.y-25.5-5*g.form);
+    const scale=particleScale[g.form];
+    c.save();c.translate(g.playerX+6,g.y-25.5-5*g.form);
     c.rotate(Math.atan2(g.vy,g.speed));
     for(const side of [-1,1]){
       const t=(g.flight*4.7+(side<0?.52:0))%1;
       const amp=intensity*sin(PI*t);
       const x=12-38*t,y=side*(28+4*g.form+t*14);
       const len=25+50*amp;
+      c.save();c.translate(x,y);c.scale(scale,scale);
       c.globalAlpha=amp;
-      veil(c,0,x-len*.42,y+side*6,len*.88,12+8*amp,-side*.22,.6);
-      stroke(c,x,y,-len,side*14,-side*11,3.1+amp,ivory);
-      stroke(c,x-7,y+side*2,-len*.73,side*9,-side*7,1.61,ink);
-      mote(c,x-8,y+side*10,2.15*amp,.89);
+      veil(c,0,-len*.42,side*6,len*.88,12+8*amp,-side*.22,.6);
+      stroke(c,0,0,-len,side*14,-side*11,3.1+amp,ivory);
+      stroke(c,-7,side*2,-len*.73,side*9,-side*7,1.61,ink);
+      mote(c,-8,side*10,2.15*amp,.89);
+      c.restore();
     }
     c.restore();
   }
@@ -137,12 +143,13 @@
       const p=this.marks[i],dx=g.speed/speed,dy=g.vy/speed;
       const wing=side*(10+21*rng()+g.form*4+(g.diving?6:0));
       const back=13+11*rng();
-      p.x=g.x-3-dx*back-dy*wing;
+      p.x=g.x+6-dx*back-dy*wing;
       p.y=g.y-23-g.form*5-dy*back+dx*wing;
       p.dx=dx;p.dy=dy;p.side=side;
       p.power=force;p.age=0;
       p.life=.175+.105*force+rng()*.095;
-      p.scale=(1.52+force*1.85)*(.56+.68*rng());
+      p.scale=particleScale[g.form];
+      p.radius=(1.52+force*1.85)*(.56+.68*rng())*p.scale;
       p.drift=9+13*rng();p.spin=side*(1.3+4*rng());
       p.light=i%7<4;p.mist=i%4<2;
       p.streak=force>.31&&i%4===1;
@@ -156,15 +163,15 @@
         const drift=p.drift*t,away=p.side*sin(t*2.32)*p.drift;
         const x=p.x-g.camera-p.dx*drift-p.dy*away;
         const y=p.y-p.dy*drift+p.dx*away-t*t*9;
-        const size=p.scale*(1-.59*t);
+        const size=p.radius*(1-.59*t);
         if(y>=p.floor-size)continue;
         c.globalAlpha=(.58+.42*p.power)*fade*min(1,10*t);
         if(p.mist){
           const angle=Math.atan2(p.dy,p.dx);
-          veil(c,p.side===1?1:0,x,y,17+17*t,8+9*t,angle+p.spin*.062*t,.34+.21*p.power);
+          veil(c,p.side===1?1:0,x,y,(17+17*t)*p.scale,(8+9*t)*p.scale,angle+p.spin*.062*t,.34+.21*p.power);
         }
         if(p.streak){
-          const len=(16+32*p.power)*sin(PI*min(1,t/.67));
+          const len=(16+32*p.power)*p.scale*sin(PI*min(1,t/.67));
           const span=p.dy<0?min(len,(p.floor-y)/-p.dy):len;
           stroke(c,x,y,-p.dx*span,-p.dy*span,p.side*span*.058,size*1.15,p.light?ivory:ink);
         }else if(p.light){
@@ -177,7 +184,8 @@
     }
   }
   function skid(c,g){
-    c.save();c.translate(g.playerX-31,g.y);
+    const scale=particleScale[g.form];
+    c.save();c.translate(g.playerX-18,g.y);c.scale(scale,scale);
     for(let i=0;i<7;i++){
       const u=(g.time*3.8+i/7)%1,r=1-u;
       const x=-u*69,y=-2.6-(i%3)*u*8;
@@ -193,7 +201,10 @@
     const power=jump?.53+.29*g.weight/100:
       clamp((g.impact-.16)*.68+max(0,velocity-405)*.0005+(g.diving?.09:0),0,1);
     e.power=power;
-    e.x=clamp(g.x-(jump?15:0),surface.x+2,surface.right-2);
+    // The dust opens over the first 70 ms. Lead it by that much travel,
+    // but keep late takeoffs pinned to the last solid point on the roof.
+    const lead=min(18,g.speed*.07);
+    e.x=clamp(g.x+lead,surface.x+2,surface.right-2);
     e.y=surface.y;
     e.duration=jump?.564:.51+.26*power;
     e.birth=g.time;
@@ -311,7 +322,7 @@
     veil(c,2,32*t,-12*t,35+35*t,29+18*t,.25,.72*(1-t));
     for(const p of e.bits){
       const y=u*(678*u-p.lift);
-      if(y>=e.base)continue;
+      if(y*e.scale>=e.base)continue;
       const size=p.size*(1-t*t);
       c.save();c.translate(p.vx*u*(1-.28*t),y);c.rotate(p.turn*t);c.scale(size,size);
       shape(c,p.chip?'M-1.63 -.43L.25 -.64L1.38 .6L-.62 .29Z':'M-1 -.31L.83 -.76L-.22 1Z',
@@ -374,7 +385,8 @@
       if(this.reduced.matches)return;
       const rng=M.random((Math.round(g.x*99)^((g.time*817)|0))>>>0);
       const roll=(a,b)=>a+(b-a)*rng();
-      const e={name,x:g.x,y:g.y,duration:.38,age:0,power:1,bits:[],spin:rng()*PI};
+      const e={name,x:g.x,y:g.y,duration:.38,age:0,power:1,bits:[],spin:rng()*PI,
+        scale:particleScale[g.form]};
       switch(name){
         case 'bump':case 'smash':
           this.shake(name==='bump'?1.09:.64);
@@ -409,9 +421,14 @@
           contact(e,g,f,roll);
           if(name==='land')this.shake(g.impact);
           break;
-        case 'paw':if(f%2)return;e.x-=19;e.duration=.167;break;
-        case 'slide':if(g.landing>.235)return;e.x-=16;e.duration=.254;break;
-        case 'change':case 'won':this.glint=1;e.duration=name==='change'?.452:.69;break;
+        case 'paw':if(f%2)return;e.x-=5;e.duration=.167;break;
+        case 'slide':if(g.landing>.235)return;e.x-=2;e.duration=.254;break;
+        case 'change':case 'won':
+          // The game resolves a form change after the landing on the same tick.
+          if(name==='change')for(const contact of this.events){
+            if(contact.name==='land'&&contact.birth===g.time)contact.scale=e.scale;
+          }
+          this.glint=1;e.duration=name==='change'?.452:.69;break;
         default:return;
       }
       if(this.events.length>=24)this.events.shift();
@@ -463,6 +480,7 @@
         }
         const t=e.age,r=1-t;
         c.save();c.translate(e.x-g.camera,e.y);c.globalAlpha=min(1,r*2.6);
+        if(!e.spray&&e.name!=='change'&&e.name!=='won')c.scale(e.scale,e.scale);
         if(e.spray)spray(c,e);
         else if(e.hit){shards(c,e);strike(c,e);}
         else if(e.name==='edge')ledge(c,e);

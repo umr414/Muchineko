@@ -63,6 +63,55 @@ test('A heavier landing has a wider, longer burst and stronger shake',()=>{
   for(const k of Object.keys(soft))assert(hard[k]>soft[k],k);
 });
 
+test('Takeoff, flight and impact use the drawn form even at the same force',()=>{
+  const radii=[];
+  for(const [form,scale] of [.65,.82,1].entries()){
+    const {g,fx,steps}=start();
+    // Hold physics and the random seed constant to isolate the visual scale.
+    g.weight=50;g.form=form;g.formDelay=1;
+    g.press();steps(12);
+    const marks=fx.air.marks.filter(p=>p.age<p.life);
+    assert(marks.length&&marks.every(p=>p.scale===scale));
+    radii.push(marks[0].radius);
+    g.vy=600;g.land(g.platform);
+    for(const name of ['jump','land'])assert.equal(fx.events.find(e=>e.name===name).scale,scale);
+  }
+  assert(radii[0]<radii[1]&&radii[1]<radii[2]);
+});
+
+test('Dust opens under the moving paws at both opening and top speed, then stays put',()=>{
+  for(const speed of [M.courses[0].speed,M.speedLimit(M.courses[2])]){
+    const {g,fx}=start();
+    g.speed=speed;
+    g.press();g.vy=480;g.land(g.platform);
+    const dust=fx.events.filter(e=>e.name==='jump'||e.name==='land');
+    assert.equal(dust.length,2);
+    const positions=dust.map(e=>e.x);
+    for(const e of dust){
+      assert(Math.abs(e.x-(g.x+speed*.07))<1);
+      assert.equal(e.y,g.platform.y);
+    }
+    g.x+=speed*.15;g.time+=.15;fx.tick(.15,g);
+    assert.deepEqual(dust.map(e=>e.x),positions);
+  }
+});
+
+test('A change on landing updates that burst without resizing earlier dust',()=>{
+  const {g,fx,steps}=start();
+  g.press();steps(12);
+  const kick=fx.events.find(e=>e.name==='jump');
+  const mark=fx.air.marks.find(p=>p.age<p.life);
+  g.y=g.platform.y-1;g.vy=480;g.weight=72;
+  steps(1);
+  const landing=fx.events.find(e=>e.name==='land');
+  assert.equal(g.form,2);
+  assert.equal(landing.scale,1);
+  assert.equal(kick.scale,.65);
+  assert.equal(mark.scale,.65);
+  steps(1);g.form=1;fx.event('change',g);
+  assert.equal(landing.scale,1);
+});
+
 test('Crashes and smash-throughs use the obstacle contact point and preserve loss counts',()=>{
   const {g,fx,steps}=start();
   steps(10);
