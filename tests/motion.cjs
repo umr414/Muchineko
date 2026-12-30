@@ -2,6 +2,46 @@
 const assert=require('node:assert/strict');
 const suite=require('./surface.cjs');
 suite(async({page,load,tap,move,shot})=>{
+  // Paint the movement effects in isolation. The roof, cat and pickups
+  // have black outlines and would mask a stray ink-colored dust particle.
+  const dust=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=360;canvas.height=190;
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    return [0,1,2].map(form=>{
+      const fx=new Muchi.Flair({matches:false});
+      const g=new Muchi.Run(0,42).approach();
+      g.start();g.form=form;g.weight=12+form*37;g.impact=1.26;
+      let darkest=255,visible=0;
+      function sample(){
+        c.clearRect(0,0,360,190);
+        c.save();c.translate(180-g.playerX,145-g.y);
+        fx.paint(c,g,false);c.restore();
+        const pixels=c.getImageData(0,0,360,190).data;
+        for(let i=0;i<pixels.length;i+=4){
+          if(pixels[i+3]<32)continue;
+          darkest=Math.min(darkest,pixels[i],pixels[i+1],pixels[i+2]);
+          visible++;
+        }
+      }
+      for(const kind of ['jump','land','slide','paw']){
+        fx.reset();fx.event(kind,g,kind==='land'?560:2);
+        g.slideBlend=kind==='slide'?1:0;
+        g.time+=.065;fx.tick(.065,g);sample();
+        g.time+=.083;fx.tick(.083,g);sample();
+      }
+      fx.reset();g.slideBlend=0;g.press();
+      for(let i=0;i<36;i++){
+        if(i===22)g.slide();
+        g.step();fx.trace(g);fx.tick(Muchi.STEP,g);
+        if(i%6===5)sample();
+      }
+      return {darkest,visible};
+    });
+  });
+  for(const frame of dust)assert(frame.visible>0&&frame.darkest>=155,JSON.stringify(frame));
+  console.log('Light dust across all three forms',dust);
+
   const snapshot=()=>page.evaluate(()=>{
     const c=document.querySelector('#sitting');
     const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;

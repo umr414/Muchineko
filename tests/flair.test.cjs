@@ -65,7 +65,7 @@ test('A heavier landing has a wider, longer burst and stronger shake',()=>{
 
 test('Takeoff, flight and impact use the drawn form even at the same force',()=>{
   const radii=[];
-  for(const [form,scale] of [.65,.82,1].entries()){
+  for(const [form,scale] of [.325,.41,.5].entries()){
     const {g,fx,steps}=start();
     // Hold physics and the random seed constant to isolate the visual scale.
     g.weight=50;g.form=form;g.formDelay=1;
@@ -113,11 +113,11 @@ test('A change on landing updates that burst without resizing earlier dust',()=>
   steps(1);
   const landing=fx.events.find(e=>e.name==='land');
   assert.equal(g.form,2);
-  assert.equal(landing.scale,1);
-  assert.equal(kick.scale,.65);
-  assert.equal(mark.scale,.65);
+  assert.equal(landing.scale,.5);
+  assert.equal(kick.scale,.325);
+  assert.equal(mark.scale,.325);
   steps(1);g.form=1;fx.event('change',g);
-  assert.equal(landing.scale,1);
+  assert.equal(landing.scale,.5);
 });
 
 test('Crashes and smash-throughs use the obstacle contact point and preserve loss counts',()=>{

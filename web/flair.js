@@ -6,7 +6,9 @@
   const ink=P.ink,ivory=P.paper,red=P.red;
   // Match the three drawn forms even when two landings have the same force.
   // Keep a burst's scale fixed after emission when the cat changes form.
-  const particleScale=[.65,.82,1];
+  const formScale=[.65,.82,1];
+  const dustSize=.5,dustScale=formScale.map(scale=>scale*dustSize);
+  const grit=P.tone(.76);
   // Center the backward-spreading plume under the paws as it opens.
   const motionOffset=10;
   const starPath='M0 -1.3 Q.13 -.14 1.02 0 Q.12 .13 0 1.3 Q-.16 .13 -1.02 0 Q-.13 -.15 0 -1.3Z';
@@ -36,8 +38,8 @@
     c.textAlign='center';c.font='630 15.5px Space,sans-serif';
     c.strokeText(text,0,0);c.fillText(text,0,0);c.restore();
   }
-  // Bake a few soft, irregular density fields once. They share the ink
-  // ramp with the scenery. No full-screen blur or per-frame pixel work.
+  // Bake irregular fields once. Keep even the denser edges in the
+  // light part of the print palette, below the cat’s pure white.
   function tile(n,paint){
     const el=document.createElement('canvas');
     el.width=el.height=n;
@@ -61,7 +63,7 @@
       const r=x*x+y*y;
       const n=noise(x*3,y*3)+.52*noise(x*7,y*7)+.29*noise(x*14,y*14)+.13*noise(x*31,y*31);
       const density=smooth(1-r)*smooth(1.09-.98*r+.84*n);
-      return [tint-.22*y+.14*n,density*(.8+.2*rng())];
+      return [clamp(tint-.11*y+.06*n,.76,1),density*(.8+.2*rng())];
     });
   }
   let stamps;
@@ -69,9 +71,9 @@
     if(stamps)return;
     const bloom=tile(64,(x,y)=>{
       const r=Math.sqrt(x*x+y*y);
-      return [1-.28*smooth((r-.32)/.55),smooth(1-r)**3];
+      return [1-.21*smooth((r-.32)/.55),smooth(1-r)**3];
     });
-    stamps={ash:[smoke(379,.29),smoke(2714,.56),smoke(4250,.98)],bloom};
+    stamps={ash:[smoke(379,.81),smoke(2714,.92),smoke(4250,1)],bloom};
   }
   function veil(c,kind,x,y,rx,ry,angle,alpha){
     if(alpha<.008||rx<=0||ry<=0)return;
@@ -102,7 +104,7 @@
   function descent(c,g){
     if(g.roof||g.vy<=195)return;
     const intensity=smooth((g.vy-195)/322);
-    const scale=particleScale[g.form];
+    const scale=dustScale[g.form];
     c.save();c.translate(g.playerX+motionOffset+6,g.y-25.5-5*g.form);
     c.rotate(Math.atan2(g.vy,g.speed));
     for(const side of [-1,1]){
@@ -114,7 +116,7 @@
       c.globalAlpha=amp;
       veil(c,0,-len*.42,side*6,len*.88,12+8*amp,-side*.22,.6);
       stroke(c,0,0,-len,side*14,-side*11,3.1+amp,ivory);
-      stroke(c,-7,side*2,-len*.73,side*9,-side*7,1.61,ink);
+      stroke(c,-7,side*2,-len*.73,side*9,-side*7,1.61,grit);
       mote(c,-8,side*10,2.15*amp,.89);
       c.restore();
     }
@@ -150,7 +152,7 @@
       p.dx=dx;p.dy=dy;p.side=side;
       p.power=force;p.age=0;
       p.life=.175+.105*force+rng()*.095;
-      p.scale=particleScale[g.form];
+      p.scale=dustScale[g.form];
       p.radius=(1.52+force*1.85)*(.56+.68*rng())*p.scale;
       p.drift=9+13*rng();p.spin=side*(1.3+4*rng());
       p.light=i%7<4;p.mist=i%4<2;
@@ -175,18 +177,18 @@
         if(p.streak){
           const len=(16+32*p.power)*p.scale*sin(PI*min(1,t/.67));
           const span=p.dy<0?min(len,(p.floor-y)/-p.dy):len;
-          stroke(c,x,y,-p.dx*span,-p.dy*span,p.side*span*.058,size*1.15,p.light?ivory:ink);
+          stroke(c,x,y,-p.dx*span,-p.dy*span,p.side*span*.058,size*1.15,p.light?ivory:grit);
         }else if(p.light){
           mote(c,x,y,size,1);
         }else{
-          ellipse(c,x,y,size*1.13,size*(.34+.4*Math.abs(cos(t*p.spin))),ink,null,0,p.spin*t);
+          ellipse(c,x,y,size*1.13,size*(.34+.4*Math.abs(cos(t*p.spin))),grit,null,0,p.spin*t);
         }
       }
       c.globalAlpha=1;
     }
   }
   function skid(c,g){
-    const scale=particleScale[g.form];
+    const scale=dustScale[g.form];
     c.save();c.translate(g.playerX+motionOffset-18,g.y);c.scale(scale,scale);
     for(let i=0;i<7;i++){
       const u=(g.time*3.8+i/7)%1,r=1-u;
@@ -194,7 +196,7 @@
       c.globalAlpha=g.slideBlend*min(1,r*2.2);
       veil(c,i%3,x,y,13+u*19,5+u*10,.22,.71);
       if(i%2===0)mote(c,x,y-3,2.2*r,.9);
-      else stroke(c,x,y,-r*18,-2,.1,1.9*r,ink);
+      else stroke(c,x,y,-r*18,-2,.1,1.9*r,grit);
     }
     c.restore();
   }
@@ -231,6 +233,9 @@
   function dust(c,e){
     const jump=e.name==='jump',k=e.power,t=e.age,sec=t*e.duration;
     const strength=.64+.7*k;
+    // Push the landing dust toward the two paws, 28 units either side
+    // of the center, so smaller puffs stay visible past the belly.
+    const paw=jump?0:28*smooth(sec/.08)/e.scale;
     const wash=1-smooth(sec/.29);
     if(wash>0){
       const reach=(24+72*smooth(sec/.16))*strength;
@@ -243,7 +248,7 @@
       const f=t/p.life;
       if(f>=1)continue;
       const billow=1-(1-f)**3,spread=1-(1-f)**5;
-      const x=p.side*(12+p.span*spread*strength)+f*(jump?-8:9);
+      const x=p.side*(paw+12+p.span*spread*strength)+f*(jump?-8:9);
       const rx=p.size*(.53+.64*billow)*strength;
       const ry=p.size*(.17+.71*billow)*strength;
       const y=-ry*.71-p.height*f*strength;
@@ -264,7 +269,7 @@
         stroke(c,0,-1,reach,-2*strength,dir*2,7*a*strength,ivory);
         if(!jump&&k>.49){
           stroke(c,dir*14,-2,reach*.61,-23*k,dir*6,5*a*k,ivory);
-          stroke(c,dir*21,-3,reach*.82,-7*k,dir*3,3.2*a*k,ink);
+          stroke(c,dir*21,-3,reach*.82,-7*k,dir*3,3.2*a*k,grit);
         }
       }
     }
@@ -274,11 +279,11 @@
       if(a<0)continue;
       const f=a/(e.duration*p.life);
       if(f>=1)continue;
-      const x=p.side*(p.start+p.vx*a*(1-.48*f))+sin(p.spin*f)*f*7;
+      const x=p.side*(paw+p.start+p.vx*a*(1-.48*f))+sin(p.spin*f)*f*7;
       const r=p.radius*(1-.72*f*f);
       c.globalAlpha=opacity*(1-smooth((f-.51)/.49));
       if(p.light){
-        // Luminous dust hangs in the air longer than the dark chips.
+        // Luminous dust hangs in the air longer than the grains that bounce.
         const y=-p.vy*a/(1+1.74*a)-4+sin(p.angle+f*6)*5*f;
         mote(c,x,y,r,.98);
       }else{
@@ -288,7 +293,7 @@
         if(y>0)continue;
         const angle=p.angle+p.spin*f;
         const stretch=1+1.16*(1-smooth(a/.107));
-        ellipse(c,x,y-r,r*stretch,r*(.38+.44*Math.abs(cos(angle))),ink,null,0,
+        ellipse(c,x,y-r,r*stretch,r*(.38+.44*Math.abs(cos(angle))),grit,null,0,
           M.mix(Math.atan2(-p.vy,p.vx*p.side),angle,smooth(a/.161)));
       }
     }
@@ -301,11 +306,12 @@
       const x=p.speed*t,y=80*t*t-p.lift*t;
       const r=p.radius*(1-t*t);
       if(p.light)mote(c,x,y-r-29*t,r,.87);
-      else ellipse(c,x,y-r,r*1.24,r*.77,ink,null,0,t*p.turn);
+      else ellipse(c,x,y-r,r*1.24,r*.77,grit,null,0,t*p.turn);
     }
   }
   function hit(e,g,f,roll){
     const smash=e.name==='smash';
+    e.scale=formScale[g.form];
     e.x=f.x;e.y=f.y-min(20,f.h*.61);e.base=f.y-e.y;
     e.duration=smash?.44:.52;e.birth=g.time;e.hit=true;
     e.value=f.loss||0;e.label=true;
@@ -315,20 +321,22 @@
       const direction=i%4===0?-1:1;
       const vx=direction*roll(65,smash?360:240);
       e.bits.push({vx,lift:roll(72,smash?284:226),size:roll(2.2,5.2),
-        turn:roll(-6,6),color:i%3===0?red:i%3===1?ink:ivory,chip:i%2===0});
+        turn:roll(-6,6),color:i%3===0?red:i%3===1?grit:ivory,chip:i%2===0});
     }
   }
   function shards(c,e){
     const t=e.age,u=t*e.duration;
+    c.save();c.scale(dustSize,dustSize);
     veil(c,0,17*t,-36*t,45+50*t,28+36*t,-.46,.79*(1-t));
     veil(c,2,32*t,-12*t,35+35*t,29+18*t,.25,.72*(1-t));
+    c.restore();
     for(const p of e.bits){
       const y=u*(678*u-p.lift);
       if(y*e.scale>=e.base)continue;
       const size=p.size*(1-t*t);
       c.save();c.translate(p.vx*u*(1-.28*t),y);c.rotate(p.turn*t);c.scale(size,size);
       shape(c,p.chip?'M-1.63 -.43L.25 -.64L1.38 .6L-.62 .29Z':'M-1 -.31L.83 -.76L-.22 1Z',
-        p.color,p.color===ivory?ink:ivory,.25);
+        p.color,p.color===ivory?grit:ivory,.25);
       c.restore();
     }
     for(let i=0;i<e.value;i++){
@@ -350,7 +358,7 @@
       const d=2+t*31,w=(i%2?8:4)*s;
       const x=d*cos(a),y=d*sin(a),dx=reach*cos(a),dy=reach*sin(a);
       stroke(c,x,y,dx,dy,-2,w*2,ivory);
-      stroke(c,x,y,dx*.92,dy*.92,-2,w,i%2||smash?ink:red);
+      stroke(c,x,y,dx*.92,dy*.92,-2,w,i%2||smash?grit:red);
     }
     mote(c,0,0,7*s,.9);
     c.restore();
@@ -388,7 +396,7 @@
       const rng=M.random((Math.round(g.x*99)^((g.time*817)|0))>>>0);
       const roll=(a,b)=>a+(b-a)*rng();
       const e={name,x:g.x,y:g.y,duration:.38,age:0,power:1,bits:[],spin:rng()*PI,
-        scale:particleScale[g.form]};
+        scale:dustScale[g.form]};
       switch(name){
         case 'bump':case 'smash':
           this.shake(name==='bump'?1.09:.64);
