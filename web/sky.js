@@ -20,11 +20,21 @@
     for(const [n,v] of stops)grad.addColorStop(n,v);
     c.fillStyle=grad;c.fillRect(b.left-2,b.top-2,b.right-b.left+4,b.bottom-b.top+4);
   }
+  // The camera follows the route smoothly through jumps and drops. Let the
+  // far towers emerge first, then the apartments and finally the shopfronts.
+  // Both renderers use the same curves in world units, in either direction.
+  function cityDetail(v) {
+    return [smooth((v+24)/141),smooth(v/148),smooth((v-24)/154)];
+  }
+  let simpleCity;
   function strip(c,b,name,width,base,dx,alpha,flip=false) {
     if (alpha<.004)return;
-    const img=M.art.textures[name];
+    const simple=name==='wisps';
+    if(simple&&!simpleCity)simpleCity=artTile(name);
+    const img=simple?simpleCity:M.art.textures[name];
     if (!img) return;
-    const h=width*img.naturalHeight/img.naturalWidth;
+    // Project the wisps into the same 3:1 space as the painted city.
+    const h=simple?width/3:width*img.naturalHeight/img.naturalWidth;
     if (base-h>b.bottom || base<b.top) return;
     c.save();c.globalAlpha=alpha;
     const start=Math.floor((b.left+dx)/width);
@@ -35,6 +45,10 @@
       } else c.drawImage(img,x,base-h,width+.35,h);
     }
     c.restore();
+  }
+  function buildings(c,b,name,width,base,dx,amount,flip=false) {
+    strip(c,b,'wisps',width,base,dx,1-amount,flip);
+    strip(c,b,name,width,base,dx,amount,flip);
   }
   // One continuous distant district, with rooftop machinery and occasional
   // mast silhouettes. Canvas and the landscape shader share this exact tile.
@@ -150,16 +164,17 @@
     birds(c,b,t,x);
     gradient(c,b,Math.max(hazeTop,ySky-24),ySky+95,[[0,rgba(1,0)],[.63,rgba(1,.52)],[1,rgba(1,.93)]]);
     // These filled bands lie BEHIND the tower and apartment cutouts.
+    const [towers,flats,shops]=cityDetail(v);
     const towersBase=308-v*.34;
-    strip(c,b,'skyline',658,towersBase,x*.178-57,1,true);
+    buildings(c,b,'skyline',658,towersBase,x*.178-57,towers,true);
     gradient(c,b,Math.max(hazeTop,towersBase-178),towersBase-4,[[0,rgba(1,0)],[1,rgba(1,.76)]]);
     strip(c,b,'clouds',751,257-v*.098,x*.238+t*2.03-99,.94*sea,true);
     const townBase=343-v*.557;
-    strip(c,b,'apartments',752,townBase,x*.403+17,1);
+    buildings(c,b,'apartments',752,townBase,x*.403+17,flats);
     gradient(c,b,Math.max(hazeTop,113-v*.52),310-v*.56,[[0,rgba(1,0)],[1,rgba(1,.63-.31*low)]]);
     const roadY=379-v*.862, nearX=x*.588-14;
     road(c,b,roadY,nearX);
-    strip(c,b,'shops',735,roadY+4,nearX,1);
+    buildings(c,b,'shops',735,roadY+4,nearX,shops);
     if(sea>.01)strip(c,b,'clouds',579,292-v*.022,x*.55-t*3.07+108,.76*sea,true);
     // Mist is a vertical color gradient, never a particle layer. At street
     // height it clears completely so the pavement and curbs stay visible.
@@ -182,6 +197,7 @@
     road(c,b,383-g.viewY*.862,g.camera*.588-14);
   }
   M.sky=sky;
+  M.sky.cityDetail=cityDetail;
   M.sky.artTile=artTile;M.sky.palettes=palettes;M.sky.near=nearSky;M.sky.sunAt=sunAt;
   M.skyTone=g=>{
     const p=palettes[g.stage.palette],f=smooth((-g.viewY-25)/241);

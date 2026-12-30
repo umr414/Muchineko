@@ -17,6 +17,7 @@ out vec4 color;
 uniform vec4 bounds, ramp;       // world rect, sky and mist values
 uniform vec4 eye;                // camera x, y, time, world units per pixel
 uniform vec3 sun, ink, stone, paper;
+uniform vec3 detail;             // painted skyline, apartments, shops
 uniform sampler2D skyline, apartments, shops, clouds, distant, wisps, pattern, solar;
 
 vec3 paint(float f) {
@@ -33,17 +34,29 @@ vec4 layer(sampler2D tex, vec2 st, float level) {
   if(st.y<0.||st.y>1.)return vec4(0.);
   return textureLod(tex,st,level);
 }
+// Blend premultiplied samples before lighting, including the occluders that
+// cast shadows and sun shafts. Keep a single bounds check per sample pair.
+vec4 cityLayer(sampler2D tex, vec2 st, float lod, float amount) {
+  if(st.y<0.||st.y>1.)return vec4(0.);
+  return mix(textureLod(wisps,st,lod),textureLod(tex,st,lod),amount);
+}
+vec4 skylineAt(vec2 st,float lod) {
+  if(st.y<0.||st.y>1.)return vec4(0.);
+  // Only the skyline sampler mirrors every other tile. Fold the wisps to suit.
+  vec2 w=vec2(1.-abs(mod(st.x,2.)-1.),st.y);
+  return mix(textureLod(wisps,w,lod),textureLod(skyline,st,lod),detail.x);
+}
 float haze(float value,float start,float finish,float opticalDepth) {
   float x=smoothstep(start,finish,value);
   return 1.-exp2(-opticalDepth*x*x);
 }
-vec3 architecture(vec3 bg, sampler2D tex, vec2 st, float lod, float side, float edge) {
+vec3 architecture(vec3 bg, sampler2D tex, vec2 st, float lod, float side, float edge, float amount) {
   if(st.y<=0.||st.y>1.)return bg;
-  vec4 albedo=textureLod(tex,st,lod);
+  vec4 albedo=cityLayer(tex,st,lod,amount);
   // A narrow light-facing rim and a broader shadow along the opposite edge.
   vec2 delta=vec2(side*1.45,-2.0)/vec2(2172.,724.);
-  float open=textureLod(tex,st+delta,lod+.35).a;
-  float mask=textureLod(tex,st+delta*4.2,lod+2.1).a;
+  float open=cityLayer(tex,st+delta,lod+.35,amount).a;
+  float mask=cityLayer(tex,st+delta*4.2,lod+2.1,amount).a;
   float light=clamp(albedo.a-open,0.,1.)*edge;
   albedo.rgb=mix(albedo.rgb,paper*albedo.a,light);
   return over(mix(bg,ink,.17*mask*(1.-albedo.a)),albedo,1.);
@@ -93,14 +106,14 @@ void main() {
   vec2 lightUV=stripUV(sun.xy,658.,farY,x*.178-57.);
   float shade=0.;
   if(farUV.y>0. && p.y>sun.y) {
-    shade+=layer(skyline,mix(farUV,lightUV,.12),3.25).a*.34;
-    shade+=layer(skyline,mix(farUV,lightUV,.28),3.80).a*.31;
-    shade+=layer(skyline,mix(farUV,lightUV,.44),4.28).a*.22;
-    shade+=layer(skyline,mix(farUV,lightUV,.60),4.74).a*.13;
+    shade+=skylineAt(mix(farUV,lightUV,.12),3.25).a*.34;
+    shade+=skylineAt(mix(farUV,lightUV,.28),3.80).a*.31;
+    shade+=skylineAt(mix(farUV,lightUV,.44),4.28).a*.22;
+    shade+=skylineAt(mix(farUV,lightUV,.60),4.74).a*.13;
   }
   float shaft=exp2(-light.x*light.x/32640.)*smoothstep(18.,102.,light.y);
   float scattered=(1.-shade)*shaft;
-  c=over(c,layer(skyline,farUV,1.38),1.);
+  c=over(c,skylineAt(farUV,1.38),1.);
   c=mix(c,paint(.948),haze(airY,farY-165.,farY-6.,2.58));
   c=mix(c,paper,scattered*.33);
   if(cloud>0.) {
@@ -110,15 +123,15 @@ void main() {
 
   float townY=343.-v*.557;
   vec2 townUV=stripUV(p,752.,townY,x*.403+17.);
-  c=architecture(c,apartments,townUV,.71,side,.78);
+  c=architecture(c,apartments,townUV,.71,side,.78,detail.y);
   float bank=haze(airY,147.-v*.52,337.-v*.56,1.93-low*1.23);
   c=mix(c,paint(.9),bank);
   c=mix(c,paper,scattered*.24);
   vec2 street=stripUV(p,735.,streetY,x*.588-14.);
-  c=architecture(c,shops,street,.45,side,.69);
+  c=architecture(c,shops,street,.45,side,.69,detail.z);
   c=mix(c,paint(.925),.125*(1.-low)*smoothstep(.18,.83,street.y));
   // Neighboring facades cast broad, soft shadows into the street.
-  float alley=layer(apartments,townUV+vec2(side*.08,-.18),4.8).a;
+  float alley=cityLayer(apartments,townUV+vec2(side*.08,-.18),4.8,detail.y).a;
   c=mix(c,ink,.19*alley*low*smoothstep(.46,.88,street.y));
   if(cloud>0.) {
     vec2 a=stripUV(p,579.,292.-v*.022,x*.55-t*3.07+108.);
@@ -190,7 +203,7 @@ void main() {
         gl.useProgram(program);
         const loc=name=>gl.getUniformLocation(program,name);
         this.uniforms={};
-        for(const n of ['bounds','eye','sun','ramp'])this.uniforms[n]=loc(n);
+        for(const n of ['bounds','eye','sun','ramp','detail'])this.uniforms[n]=loc(n);
         for(const [n,hex] of [['ink',P.ink],['stone',P.mid],['paper',P.paper]]) {
           gl.uniform3fv(loc(n),hex.slice(1).match(/../g).map(s=>parseInt(s,16)/255));
         }
@@ -239,6 +252,7 @@ void main() {
       gl.uniform4f(u.bounds,b.left,b.top-shift,width,b.bottom-b.top);
       gl.uniform4f(u.eye,g.camera,g.viewY,t,width/this.canvas.width);
       gl.uniform4f(u.ramp,p.sky,p.low,p.high,p.mist);
+      gl.uniform3fv(u.detail,M.sky.cityDetail(g.viewY));
       const [sx,sy,radius]=M.sky.sunAt(g,b);
       gl.uniform3f(u.sun,sx,sy-shift,radius);
       gl.drawArrays(gl.TRIANGLES,0,3);
