@@ -1,5 +1,5 @@
 // The packaging script refreshes this revision whenever a game file changes.
-const REVISION = '2e58d94323362d42';
+const REVISION = '660059981a6b6612';
 const PREFIX = 'muchineko-' + self.registration.scope + '-';
 const CACHE = PREFIX + REVISION;
 const FILES = [
