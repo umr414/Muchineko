@@ -91,13 +91,30 @@
       }
     }
     const off=pan%183;
+    // In portrait, the bridge meets the lake just behind the dock.
+    // In landscape its foundations stay beyond the bottom of the frame.
+    const pierDepth=port?h*.052/size:max(81,(h-y)/size+1);
     for(let i=-1;i<span/183+1;i++) {
       const x=i*183-off;
-      fill(c,x,6,15,75,P.tone(.16));fill(c,x,6,3,75,P.tone(.354));
+      fill(c,x,6,15,pierDepth-6,P.tone(.16));fill(c,x,6,3,pierDepth-6,P.tone(.354));
+      if(port)footing(c,x+7.5,pierDepth,13,t);
       shapePier(c,x);
     }
     fill(c,0,-2,span,5,K);fill(c,0,3,span,7,P.tone(.255));fill(c,0,10,span,3,P.tone(.109));
     c.restore();
+  }
+  function footing(c,x,y,r,t){
+    // The base stays fixed to the piling. Only the ripples move.
+    const drift=sin(t*1.61+x*.037);
+    ellipse(c,x,y+.2,r*2.12+drift,2.41,P.alpha(.05,.37));
+    fill(c,x-r,y-9,2*r,9,P.tone(.104));
+    fill(c,x-r,y-9,2*r,1.85,P.tone(.326));
+    fill(c,x-r,y-7,min(4,r*.34),5.2,P.tone(.23));
+    fill(c,x-r*1.62+drift*2,y-.4,r*.82,1.2,P.alpha(1,.63));
+    fill(c,x-r*.62+drift*3,y+3.15,r*1.54,1.23,P.alpha(.102,.47));
+    fill(c,x-r*.9-drift*3,y+6,r*1.24,1.37,P.alpha(.12,.26));
+    fill(c,x-r*2.25+drift*4,y+3.71,r*.85,1.22,P.alpha(1,.44));
+    fill(c,x+r*.61-drift,y+2.6,r*.85,1.23,P.alpha(1,.62));
   }
   function shapePier(c,x){
     c.beginPath();c.moveTo(x-19,12);c.lineTo(x+36,12);c.lineTo(x+15,27);c.lineTo(x,27);c.closePath();
@@ -277,6 +294,12 @@
     }
     c.translate(x,y);c.scale(s,s);
     const post=P.tone(.163),rim=P.tone(.315);
+    if(port){
+      // Stop the pole inside the deck, even on a tall phone or in a tab transition.
+      const deck=(p.roofY-y+4)/s;
+      c.beginPath();c.rect(-65,-35,130,max(0,deck+35));c.clip();
+      if(deck>400)fill(c,-5,399,10,deck-399,post);
+    }
     shape(c,'M-2 -17H2L5 400H-5Z',post);
     fill(c,-2,-17,1.4,335,rim);
     for(const dy of [-7,3,28]){
@@ -342,12 +365,15 @@
       c.save();c.globalAlpha=.029*(1-exit);c.fillStyle=p.grain;c.fillRect(0,0,w,h);c.restore();
     }
     if(port){
-      // Let the water continue behind the portrait buttons.
-      const wall=h*.827+exit*h;
+      // Keep the nearer posts attached to the moving platform.
+      const foot=roofY+h*.244;
       fill(c,roofX,roofY,w-roofX+1,6.7,K);
       fill(c,roofX+7,roofY+6.2,w-roofX,6,P.tone(.153));
       fill(c,roofX,roofY,w-roofX,1.24,P.tone(.586));
-      for(let x=roofX+21;x<w;x+=148)fill(c,x,roofY+10,5.6,max(1,wall-roofY-10),P.tone(.18));
+      for(let x=roofX+21;x<w;x+=148){
+        fill(c,x,roofY+10,5.6,foot-roofY-10,P.tone(.18));
+        footing(c,x+2.8,foot,9,t);
+      }
     }else if(roofY<h+4)ledge(c,roofX,roofY,w-roofX,h-roofY,1+guide*.13,dusk);
     if(enter<.295){
       const a=1-fade(enter,.01,.295);

@@ -21,6 +21,27 @@ suite(async({page:p,load,tap,move,size,shot})=>{
   };
 
   assert.equal((await state()).zoom,.85);
+  // Read the town canvas underneath the glass. On both a short and a
+  // tall phone, each shaft must reach its wider footing at the water.
+  for(const [w,h] of [[360,640],[360,800],[320,760]]){
+    await size(w,h);
+    const contact=await p.evaluate(()=>{
+      const c=foyer.scene.c,{width:w,height:h}=c.canvas;
+      const pixels=c.getImageData(0,0,w,h).data;
+      const tone=(x,y)=>pixels[4*(Math.floor(y)*w+Math.floor(x))+1];
+      function anchored(x,top,bottom){
+        x*=w;
+        const base=Math.floor(bottom*h-.0065*w);
+        for(let y=Math.ceil(top*h);y<=base;y++)if(tone(x,y)>114)return false;
+        return tone(x-.015*w,base)<110&&tone(x+.015*w,base)<110;
+      }
+      return {bridge:anchored(.571,.797,.843),dock:anchored(.313,.723,.959),
+        openWater:tone(w*.1,h*.985)<200};
+    });
+    assert.deepEqual(contact,{bridge:true,dock:true,openWater:true},'Portrait shoreline at '+w+'x'+h);
+  }
+  await size(800,360);
+  console.log('Portrait bridge and dock supports reach the water.');
   const title=await p.locator('#begin').boundingBox();
   await settings();
   assert.equal(await slider.inputValue(),'85');
