@@ -12,7 +12,7 @@
   const one=(i,n=4)=>Array.from({length:n},(_,k)=>Number(k===i));
   const names=['朝の散歩','電線の上','夕暮れの帰り道','無限'];
   const tips=[
-    ['Hold to jump higher.','Try a quick tap on the sky, then a longer one. You can also use the space bar.'],
+    ['Hold to jump higher.','Tap for a short jump. Hold or swipe up to jump higher. You can also hold Space.'],
     ['Each bite adds weight.','Follow the snack trail for the best score. Run to get lighter. In Endless, new snacks stop at 90% weight.'],
     ['Pick a path.','Jump at red flags to climb. Lower roofs can catch you. Swipe down or press S to slide under signs. Jump over barriers.']
   ];

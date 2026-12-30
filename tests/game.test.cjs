@@ -263,3 +263,24 @@ test('Endless streams and retires districts as the speed rises',()=>{
     assert.equal(g.hits,0,layout+' seed '+seed+' '+mode);
   }
 });
+
+test('A swipe up commits a single full jump before or after the touch crouch',()=>{
+  function jump(flickAt){
+    let count=0;
+    const g=new Run(0,42,name=>{if(name==='jump')count++;}).approach();
+    g.start();
+    const floor=g.y;
+    g.touch();
+    if(flickAt!==null){
+      if(flickAt>=0){advance(g,flickAt);g.swipeUp();}
+      g.release();
+    }
+    let highest=g.y;
+    for(let i=0;i<150;i++){g.step();highest=Math.min(highest,g.y);}
+    assert.equal(count,1);
+    return floor-highest;
+  }
+  const held=jump(null);
+  assert(jump(-1)<held*.65);
+  for(const delay of [0,.016,.064,.105])assert(Math.abs(jump(delay)-held)<.01);
+});

@@ -16,12 +16,17 @@
     catch (_) { return {}; }
   };
   const previous=read();
+  const native=/MuchinekoApp/.test(navigator.userAgent);
+  const sizeControl=$('screenSize');
+  const defaultSize=native?85:100;
   const savedScore=n=>Number.isSafeInteger(n)?Math.max(0,n):0;
   const scores=values=>M.courses.map((_,i)=>savedScore(values?.[i]));
   const params=new URLSearchParams(location.search);
   // Pre-layout saves were made on the original rolling routes.
   const prefs={
     sound:previous.sound!==false,
+    screenSize:Number.isFinite(previous.screenSize)?
+      M.clamp(Math.round(previous.screenSize),+sizeControl.min,+sizeControl.max):defaultSize,
     layout:(params.get('layout')||previous.layout)==='linear'?'linear':'layered',
     linear:scores(previous.linear||previous.best),layered:scores(previous.layered),
     endlessSnacks:{linear:savedScore(previous.endlessSnacks?.linear),
@@ -49,7 +54,7 @@
     }
   }
   syncLayout(prefs.layout);
-  const scene=new M.Scene();
+  const scene=new M.Scene(prefs.screenSize/100);
   const sfx=new M.Effects(prefs.sound,previous.volume);
   prefs.volume=sfx.levels;
   // Browser autoplay is unlocked by a deliberate activation, even when the
@@ -59,7 +64,6 @@
   },{capture:true,passive:true});
   const overlay=$('overlay'), tap=$('tap'), pause=$('pause');
   const coarse=scene.pointer;
-  const native=/MuchinekoApp/.test(navigator.userAgent);
   const canFullscreen=document.fullscreenEnabled && !native;
   const camera=new M.Passage(scene);
   const leaves=new M.Leaves(scene.glass);
@@ -80,7 +84,15 @@
       arrive({index,seed:fixed});
     }
   });
-  const mixer=new M.AudioSettings(scene,foyer,sfx,prefs,save);
+  const mixer=new M.Settings(scene,foyer,sfx,prefs,save,()=>{
+    scene.zoom=prefs.screenSize/100;
+    scene.reframe();
+    if(!foyer.visible){
+      viewport();
+      if(menu)leaves.layout();
+      redraw();
+    }
+  });
   $('loadingBack').onclick=()=>{effect('back');foyer.back();};
   function chooseLayout(mode){
     if(foyer.visible&&foyer.travel!==null||prefs.layout===mode)return;
@@ -138,7 +150,7 @@
     sfx.play(type,run,food);
     if (type==='start') {
       $('status').textContent=run.stage.name+'. Go.';
-      tap.setAttribute('aria-label','Jump. Hold to jump higher. Swipe down to slide or dive.');
+      tap.setAttribute('aria-label','Tap or swipe up to jump. Hold to jump higher. Swipe down to slide or dive.');
     } else if (type==='won'||type==='lost') {
       endTimer=type==='won'?.72:.26;
       pointer=null; keyHeld=false;
@@ -275,12 +287,13 @@
   function move(id,x,y){
     if(!gesture||pointer!==id||foyer.visible||menu)return;
     const dy=y-gesture.y;
-    if(dy>2&&dy>Math.abs(x-gesture.x))run.aimSlide();
-    const threshold=run.preparing?Math.max(10,Math.min(18,innerHeight*.028)):
-      Math.max(21,Math.min(34,innerHeight*.052));
-    if(dy>threshold&&dy>Math.abs(x-gesture.x)*.78){
-      gesture=null;slide();
-    }
+    const dx=Math.abs(x-gesture.x),span=Math.min(innerWidth,innerHeight);
+    if(dy>2&&dy>dx)run.aimSlide();
+    const threshold=run.preparing?M.clamp(span*.028,10,18):M.clamp(span*.052,21,34);
+    if(Math.abs(dy)<=Math.max(dx*.78,threshold))return;
+    gesture=null;
+    if(dy<0)run.swipeUp();
+    else slide();
   }
   function down(id,x,y){
     if(pointer!==null||menu||endTimer>0)return;
@@ -303,13 +316,20 @@
       down(e.pointerId,e.clientX,e.clientY);
     });
     tap.addEventListener('pointermove',e=>move(e.pointerId,e.clientX,e.clientY));
-    for (const event of ['pointerup','pointercancel','lostpointercapture'])
-      tap.addEventListener(event,e=>up(e.pointerId,event!=='pointerup'));
+    // A short flick can reach pointerup before the first move event.
+    tap.addEventListener('pointerup',e=>{
+      move(e.pointerId,e.clientX,e.clientY);up(e.pointerId);
+    });
+    for(const event of ['pointercancel','lostpointercapture'])
+      tap.addEventListener(event,e=>up(e.pointerId,true));
     tap.addEventListener('click',e=>{ if (e.detail===0) { down(-2); up(-2); } });
   } else {
     tap.addEventListener('touchstart',e=>{e.preventDefault();const t=e.changedTouches[0];down(t.identifier,t.clientX,t.clientY);},{passive:false});
     tap.addEventListener('touchmove',e=>{const t=e.changedTouches[0];move(t.identifier,t.clientX,t.clientY);},{passive:true});
-    for (const k of ['touchend','touchcancel']) tap.addEventListener(k,e=>up(e.changedTouches[0].identifier,k==='touchcancel'));
+    tap.addEventListener('touchend',e=>{
+      const t=e.changedTouches[0];move(t.identifier,t.clientX,t.clientY);up(t.identifier);
+    });
+    tap.addEventListener('touchcancel',e=>up(e.changedTouches[0].identifier,true));
     tap.addEventListener('mousemove',e=>move(-1,e.clientX,e.clientY));
     tap.addEventListener('mousedown',e=>down(-1,e.clientX,e.clientY)); window.addEventListener('mouseup',()=>up(-1));
   }
@@ -325,12 +345,7 @@
     effect('select');
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else {
-        await document.documentElement.requestFullscreen();
-        if (coarse && screen.orientation && screen.orientation.lock) {
-          try { await screen.orientation.lock('landscape'); } catch (_) {}
-        }
-      }
+      else await document.documentElement.requestFullscreen();
     } catch (_) { $('full').hidden=true; }
   };
   document.addEventListener('fullscreenchange',()=>{
@@ -370,7 +385,9 @@
     scene.render(run,dt,menu,camera.lift);
   }
   function rescale(){
+    const portrait=scene.portrait;
     scene.resize();
+    if(scene.portrait!==portrait)clearInput();
     if(foyer.visible)foyer.resize();
     else viewport();
     if(menu)leaves.layout();

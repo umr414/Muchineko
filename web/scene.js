@@ -43,7 +43,8 @@
     $('snackCount').style.setProperty('--loss',fx.red);
   }
   class Scene {
-    constructor() {
+    constructor(zoom=1) {
+      this.zoom=zoom;
       this.el=$('scene');
       this.c=this.el.getContext('2d',{alpha:true});
       this.backdrop=null;
@@ -71,27 +72,48 @@
       const dpr=Math.min(3,window.devicePixelRatio||1,Math.sqrt(3000000/(w*h)));
       canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr);
       this.backdrop?.resize(canvas.width,canvas.height);
+      this.glass.resize(w,h);
+      this.reframe();
+    }
+    // Change the game projection without reallocating the canvases or
+    // scaling the title artwork. Keep the runner at the same screen x.
+    reframe(){
+      const canvas=this.el,w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h)return;
       const ratio=w/h;
       const portrait=ratio<1.06;
-      const worldWidth=ratio>620/274 ? ratio*274 : Math.min(620,Math.max(480,ratio*305+130));
+      const baseWidth=ratio>620/274 ? ratio*274 : Math.min(620,Math.max(480,ratio*305+130));
+      const worldWidth=baseWidth/this.zoom;
       const scale=w/worldWidth;
       const worldHeight=h/scale;
-      const left=(620-worldWidth)*(worldWidth < 620 ? .51 : .34);
-      const top=-(worldHeight-274)*(portrait?.52:.585);
+      const edge=(620-baseWidth)*(baseWidth<620?.51:.34);
+      const left=M.START-(M.START-edge)/this.zoom;
+      // A higher portrait framing keeps the street near the lower edge.
+      const top=-(worldHeight-274)*(portrait?.62:.585);
       this.bounds={left,top,right:left+worldWidth,bottom:top+worldHeight};
+      this.viewTop=top;this.viewHeight=worldHeight;
       this.scale=scale; this.portrait=portrait;
       this.density=canvas.width/worldWidth;
       this.sx=canvas.width/w; this.sy=canvas.height/h;
       const css=getComputedStyle($('game'));
-      const unit=Math.max(10.15,Math.min(19,scale*9.85,w/29));
-      const lens=Math.max(39,unit*3.67);
-      const style=$('game').style;
-      const head=Math.max(9,unit*1.15,parseFloat(css.paddingTop)+6);
-      const pad=side=>Math.max(12,unit*1.69,parseFloat(side)+7);
-      const l=pad(css.paddingLeft),r=pad(css.paddingRight);
-      for(const [key,value] of Object.entries({unit,lens,head,left:l,right:r}))
-        style.setProperty('--'+key,value+'px');
-      this.glass.resize(w,h);
+      const baseUnit=Math.max(10.15,Math.min(19,w/baseWidth*9.85,w/29));
+      const metrics=(node,unit,minLens)=>{
+        const lens=Math.max(minLens,unit*3.67);
+        const head=Math.max(9,unit*1.15,parseFloat(css.paddingTop)+6);
+        const pad=side=>Math.max(12,unit*1.69,parseFloat(side)+7);
+        const values={unit,lens,head,left:pad(css.paddingLeft),right:pad(css.paddingRight)};
+        for(const [key,value] of Object.entries(values))
+          node.style.setProperty('--'+key,value+'px');
+        return values;
+      };
+      metrics($('titleSettings'),baseUnit,39);
+      const safeWidth=w-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight);
+      // Reserve both margins, the long snack counter and a touchable pause.
+      const hud=clamp(baseUnit*this.zoom,9.25,Math.max(9.25,(safeWidth-51)/26.5));
+      const {unit,lens,head,left:l,right:r}=metrics($('game'),hud,Math.max(35,39*this.zoom));
+      $('overlay').style.zoom=clamp(this.zoom,.85,1.08);
+      $('portraitTip').style.fontSize=clamp(w*.033*this.zoom,11,18)+'px';
+      this.glass.invalidate();
       this.note={x:(w+l-r+6.13*unit-lens)/2,y:head+lens*.235,width:w-l-r-24.3*unit-lens,size:unit*1.05};
       const mark=$('portraitBrand');
       mark.hidden=true;
@@ -123,7 +145,7 @@
         this.hint=txt;
       }
       if (this.portrait) {
-        const message=ready?'The more you eat, the shorter you jump.':g.time<2.91?'Tap to jump. Hold to go higher.':'Swipe down to slide or dive.';
+        const message=ready?'The more you eat, the shorter you jump.':g.time<2.91?'Tap or swipe up. Hold to jump higher.':'Swipe down to slide or dive.';
         if(!ready&&g.time<4.93)$('portraitTip').style.opacity=String(M.smooth((g.time-.68)/.18)*M.smooth((4.83-g.time)/.25)*M.smooth(Math.abs(g.time-2.91)/.18));
         if ($('portraitTip').textContent!==message) $('portraitTip').textContent=message;
       }
@@ -142,6 +164,12 @@
         this.soaring=soaring;
         $('game').classList.toggle('inFlight',soaring);
         this.glass.invalidate();
+      }
+      // At high zoom a full jump can touch the top edge. Give the ears
+      // headroom without changing the simulated jump or moving the sun.
+      if(this.zoom>1){
+        const top=Math.min(this.viewTop,g.y-g.viewY-83);
+        this.bounds.top=top;this.bounds.bottom=top+this.viewHeight;
       }
       const c=this.c, {left,top}=this.bounds;
       const ready=g.state==='ready';
@@ -176,7 +204,7 @@
         c.save();
         c.globalAlpha=clamp((g.time-.68)*6,0,1)*clamp((4.83-g.time)*4,0,1)*M.smooth(Math.abs(g.time-2.91)/.22);
         const note=g.time>=2.91?(this.pointer?'Swipe down to slide or dive.':'Press ↓ or S to slide or dive.'):
-          this.pointer?'Tap to jump. Hold to go higher.':'Space to jump. Hold to go higher.';
+          this.pointer?'Tap or swipe up. Hold to jump higher.':'Space to jump. Hold to go higher.';
         c.textBaseline='middle'; c.textAlign='center'; c.font='450 '+size+'px Space, sans-serif';
         // Cables briefly cross the sky behind this hint on the first roof.
         // A paper keyline keeps the letters readable across every camera height.

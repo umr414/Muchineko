@@ -19,6 +19,7 @@ suite(async({page:p,move,size,load,tap,shot})=>{
    assert(geometry.inside&&geometry.overflow<=1&&geometry.bottom&&geometry.lens,JSON.stringify(geometry));
  };
  await shot('controls-title');await tap('#settings');await move(440);await check();await shot('mix-title');
+ assert.equal(await val('#screenSize'),'100');
  assert.equal(await val('#musicLevel'),'85');assert.equal(await val('#effectsLevel'),'60');
  const wait=fn=>p.waitForFunction(fn,null,{polling:65,timeout:15000});
  await wait(()=>fx.mix.tracks.every(t=>t.ready)&&fx.ctx.state==='running');

@@ -8,13 +8,15 @@ Run home across the city as a black-and-white cat. Eat along the way, but leave 
 
 ## Play on Android
 
-Download [Muchineko.apk](https://github.com/umr414/Muchineko/releases/download/v1.6.0/Muchineko.apk) on your phone, open the file and choose **Install**. The game runs in landscape and includes its artwork, fonts, music and city ambience. You can play offline. Progress and sound settings are saved on the device, separately from the browser version.
+Download [Muchineko.apk](https://github.com/umr414/Muchineko/releases/download/v1.6.0/Muchineko.apk) on your phone, open the file and choose **Install**. Play in portrait or landscape. With auto-rotate enabled, turn the phone during a run to switch views. The game includes all its artwork, fonts, music and city ambience and works offline. The app saves progress and preferences separately from your browser.
+
+**Screen size** starts at 85% on Android and 100% in a browser. Use the sliders icon on the title or pause screen to adjust it from 65% to 115%. A smaller value shows more of the course. The HUD scales with the cat, and the title keeps its original size.
 
 ## Play in a browser
 
 You can open Routes and the practice guide while the city loads. If you tap Play early, the camera rises to the sun. The ring tracks completed artwork files. Tap Back to return to the menu, or wait for the camera to descend and start the run.
 
-[Open the game](https://umr414.github.io/Muchineko/motion/play.html?build=1.6.0) and turn your phone sideways. This link checks for a fresh version, even if you have the previous one open. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
+[Open the game](https://umr414.github.io/Muchineko/motion/play.html?build=1.6.0) in either orientation. This link checks for a fresh version, even if you have the previous one open. On Android, you can use Chrome’s **Add to Home screen** option. Once the first cache installation finishes, the game works offline.
 
 For a standalone copy, download `Muchineko.html` from [Releases](https://github.com/umr414/Muchineko/releases/latest) and open it in a browser. To host it yourself, extract `Muchineko-Web.zip` and serve the extracted folder over HTTPS or localhost. Both downloads include all the game art, audio and fonts.
 
@@ -23,7 +25,8 @@ For a standalone copy, download `Muchineko.html` from [Releases](https://github.
 | Action | Touch or mouse | Keyboard |
 | --- | --- | --- |
 | Start | Play | Space or Enter |
-| Jump higher | Hold a tap or click | Hold Space, W or ↑ |
+| Jump | Tap or click anywhere in the play area | Space, W or ↑ |
+| Jump higher | Hold longer, or swipe up for a full jump | Hold Space, W or ↑ |
 | Slide on the ground or dive in the air | Swipe or drag down | S or ↓ |
 | Select a course | Routes, then a row and Play | R, arrows, Enter |
 | Change layout | Layered or Linear in Routes | L on the Routes screen |
@@ -31,7 +34,7 @@ For a standalone copy, download `Muchineko.html` from [Releases](https://github.
 | Endless | Endless | E on the title |
 | Pause or go back | Pause or back arrow | P or Escape |
 | Retry from the same seed | Retry on the pause screen | R during a run |
-| Adjust music and effects | Sliders icon on the title or pause screen | Tab to a slider, then use the arrow keys |
+| Adjust screen size, music and effects | Sliders icon on the title or pause screen | Tab to a slider, then use the arrow keys |
 | Mute or restore all audio | Speaker on the title or pause screen | Focus the speaker, then Enter |
 
 Hold longer to jump higher. Weight also affects height. Slide to glide under an obstacle, then jump directly out of the slide. After the first six seconds, the cat and the scrolling speed up gradually. The game supports portrait and landscape. Landscape gives the widest view of upcoming gaps.
@@ -100,6 +103,7 @@ Use Node 20.12 or newer. Run `npm install` once. For browser tests, install Play
 | `npm run test:web` | Check the current bundle, glass optics, audio, responsive UI, touch, keyboard, camera, retries and offline play. |
 | `npm run test:finish` | Play both layouts through the browser, compare scores and advance to the next course. Append `-- --offline` to test the single HTML file without a server. |
 | `npm run test:settings` | Check independent levels, touch and keyboard control, mute, pause and saved settings. |
+| `npm run test:display` | Check Android zoom, HUD layout, screen rotation, touch gestures and saved preferences. |
 | `npm run test:motion` | Check grooming on the title and pause screens with both renderers and reduced motion. |
 | `npm run test:audio` | Check foreground loudness, all nine treats, landing impact, simultaneous effects and mute. Set `VERBOSE=1` for individual levels. |
 | `npm run assets` | Rebuild the WebP art and sprite coordinates from the twelve source PNGs. See the [motion sheets and prompts](docs/motion-art.md). |
