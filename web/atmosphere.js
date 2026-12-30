@@ -207,7 +207,12 @@ void main() {
           gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
           gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
           if(key==='pattern')gl.texImage2D(target,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,noiseTile());
-          else gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,key==='solar'?M.sun.lamp:M.art.textures[key]||M.sky.artTile(key));
+          else {
+            const image=key==='solar'?M.sun.lamp:
+              key==='distant'||key==='wisps'?M.sky.artTile(key):M.art.textures[key];
+            if(!image)throw Error('Missing scenery texture: '+key);
+            gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+          }
           gl.generateMipmap(target);
           gl.uniform1i(loc(key),i);
           return id;
